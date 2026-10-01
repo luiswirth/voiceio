@@ -1,0 +1,87 @@
+import FluidAudio
+import Foundation
+
+/// How a conversation is set up.
+public struct Settings: Sendable {
+  /// The agent command, an ACP agent on stdin and stdout.
+  public var command: [String]
+  /// Appended to the agent's system prompt; the bundled voice prompt if nil.
+  public var instructions: String?
+  /// Agent config options to set, as ACP `configId` and value.
+  public var config: [(String, String)]
+  /// Seconds of silence that end the user's turn.
+  public var wait: Double
+  public var speed: Float
+  /// Take turns as lines from stdin instead of the microphone.
+  public var typed: Bool
+  public var verbose: Bool
+
+  public init(
+    command: [String], instructions: String?, config: [(String, String)], wait: Double,
+    speed: Float,
+    typed: Bool, verbose: Bool
+  ) {
+    self.command = command
+    self.instructions = instructions
+    self.config = config
+    self.wait = wait
+    self.speed = speed
+    self.typed = typed
+    self.verbose = verbose
+  }
+}
+
+/// Runs a conversation with the agent until it exits, or until the typed
+/// input ends.
+public func converse(_ settings: Settings) async throws {
+  let instructions =
+    try settings.instructions
+    ?? String(
+      contentsOf: Bundle.module.url(forResource: "voice-prompt", withExtension: "md")!,
+      encoding: .utf8)
+
+  AppLogger.minimumLevel = settings.verbose ? .info : .warning
+  log("loading models")
+  let tts = KokoroAneManager()
+  try await tts.initialize()
+  let asr = AsrManager(models: try await AsrModels.downloadAndLoad(version: .v3))
+  let vad = try await VadManager()
+  let audio = Audio()
+  let microphone = try audio.start(listening: !settings.typed)
+  let speaker = Speaker(audio: audio, tts: tts, speed: settings.speed)
+
+  let agent = try Agent(command: settings.command, verbose: settings.verbose)
+  try await withThrowingTaskGroup(of: Void.self) { group in
+    group.addTask { try await agent.run() }
+    let session = try await agent.open(
+      cwd: FileManager.default.currentDirectoryPath, instructions: instructions,
+      config: settings.config)
+    let conversation = Conversation(agent: agent, session: session, speaker: speaker, asr: asr)
+    group.addTask {
+      for await update in agent.updates { await conversation.update(update) }
+    }
+    if settings.typed {
+      group.addTask {
+        while let line = readLine() {
+          if !line.isEmpty { await conversation.say(line) }
+        }
+        await conversation.drain()
+      }
+    } else {
+      group.addTask {
+        var listener = await Listener(vad: vad, wait: settings.wait)
+        for await samples in microphone {
+          for event in try await listener.feed(samples) {
+            switch event {
+            case .started: await conversation.userStarted()
+            case .ended(let utterance): await conversation.userEnded(utterance)
+            }
+          }
+        }
+      }
+    }
+    log("listening")
+    try await group.next()
+    group.cancelAll()
+  }
+}

@@ -1,0 +1,5 @@
+# Everything CI runs.
+ci:
+    nix fmt -- --ci
+    swift build -Xswiftc -warnings-as-errors
+    swift test
