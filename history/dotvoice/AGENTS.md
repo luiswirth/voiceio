@@ -1,0 +1,34 @@
+# dotvoice
+
+A voice mode for any agent that speaks the Agent Client Protocol (ACP).
+It is a thin layer: it hears the user, hands each turn to the agent, and speaks the reply.
+
+## Architecture
+
+- The voice layer drives the agent:
+  The agent runs as a subprocess, given as the command after `--`,
+  and dotvoice is its ACP client over stdin and stdout.
+- One model holds the conversation:
+  What the agent writes is what the user hears.
+  There is no separate conversational model in front of it.
+- Speech runs on the device:
+  FluidAudio supplies voice activity detection (Silero), speech recognition (Parakeet)
+  and speech synthesis (Kokoro), with models running in Core ML.
+- The user holds the floor:
+  Speech pauses the agent's voice.
+  A turn that transcribes to words interrupts the agent's turn,
+  and the next prompt carries what the user heard of it.
+  A turn that does not (a cough, a noise) lets the agent's voice continue.
+- Replies are spoken sentence by sentence as they stream.
+
+## Invariants
+
+- Separation of concerns:
+  Everything about the agent belongs to the agent and its harness:
+  permissions, model, effort, tools.
+  A permission request that still reaches dotvoice is declined.
+- How to speak is the prompt's job:
+  `voice-prompt.md` is appended to the agent's system prompt.
+  The code does not rewrite what the agent says,
+  beyond dropping markup that would be read aloud.
+- Stdout carries only the conversation, stderr the status.
