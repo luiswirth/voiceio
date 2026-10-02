@@ -14,6 +14,10 @@ It is a thin layer: it hears the user, hands each turn to the agent, and speaks 
 - Speech runs on the device:
   FluidAudio supplies voice activity detection (Silero), speech recognition (Parakeet)
   and speech synthesis (Kokoro), with models running in Core ML.
+  Smart Turn, also in Core ML, decides when the user's turn is over.
+- A turn ends when it sounds finished:
+  At each pause, the turn detector judges the turn's audio so far.
+  A turn it judges unfinished stays open through pauses, until a longer silence ends it.
 - The user holds the floor:
   Speech pauses the agent's voice.
   A turn that transcribes to words interrupts the agent's turn,

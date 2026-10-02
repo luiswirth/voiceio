@@ -1,30 +1,40 @@
 import FluidAudio
 
-/// Splits the microphone stream into utterances by voice activity.
+/// Splits the microphone stream into the user's turns. Voice activity marks
+/// the pauses, and at each pause the turn detector decides whether the turn
+/// is over; a turn it judges unfinished ends after `wait` of silence.
 struct Listener {
   enum Event {
     case started
-    /// The utterance's audio, from its start to the end of speech.
+    /// The turn's audio, from its first speech to its last.
     case ended([Float])
   }
 
+  /// The silence that counts as a pause.
+  private static let pause = 0.2
+
   private let vad: VadManager
+  private let detector: TurnDetector
   private let config: VadSegmentationConfig
+  private let wait: Int
   private var state: VadStreamState
   /// Input not yet filling a whole VAD chunk.
   private var pending: [Float] = []
   /// Recent input, starting at the absolute sample `offset`.
   private var recent: [Float] = []
   private var offset = 0
-  /// Where the utterance in progress starts, if one is.
+  /// Where the turn in progress starts, if one is.
   private var start: Int?
+  /// Where its speech last ended, while the user is silent.
+  private var silence: Int?
 
-  /// `wait` is the silence that ends an utterance.
-  init(vad: VadManager, wait: Double) async {
+  init(vad: VadManager, detector: TurnDetector, wait: Double) async {
     self.vad = vad
+    self.detector = detector
     var config = VadSegmentationConfig.default
-    config.minSilenceDuration = wait
+    config.minSilenceDuration = Self.pause
     self.config = config
+    self.wait = Int(wait * Double(VadManager.sampleRate))
     state = await vad.makeStreamState()
   }
 
@@ -39,22 +49,40 @@ struct Listener {
       state = result.state
       switch result.event?.kind {
       case .speechStart:
-        start = result.event!.sampleIndex
-        events.append(.started)
+        if start == nil {
+          start = result.event!.sampleIndex
+          events.append(.started)
+        }
+        silence = nil
       case .speechEnd:
-        let from = max(0, (start ?? offset) - offset)
-        let to = min(recent.count, max(from, result.event!.sampleIndex - offset))
-        events.append(.ended(Array(recent[from..<to])))
-        start = nil
+        silence = result.event!.sampleIndex
+        if try detector.isComplete(audio(to: offset + recent.count)) {
+          events.append(end())
+        }
       case nil:
-        break
+        if let silence, offset + recent.count - silence >= wait {
+          events.append(end())
+        }
       }
       trim()
     }
     return events
   }
 
-  /// Keeps the utterance in progress, or else one second for the padding
+  /// The turn's audio up to the absolute sample `to`.
+  private func audio(to: Int) -> [Float] {
+    let from = max(0, (start ?? offset) - offset)
+    return Array(recent[from..<min(recent.count, max(from, to - offset))])
+  }
+
+  private mutating func end() -> Event {
+    let turn = audio(to: silence ?? offset + recent.count)
+    start = nil
+    silence = nil
+    return .ended(turn)
+  }
+
+  /// Keeps the turn in progress, or else one second for the padding
   /// before the next one.
   private mutating func trim() {
     let keepFrom = start ?? (offset + recent.count - VadManager.sampleRate)

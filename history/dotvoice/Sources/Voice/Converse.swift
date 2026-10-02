@@ -9,7 +9,7 @@ public struct Settings: Sendable {
   public var instructions: String?
   /// Agent config options to set, as ACP `configId` and value.
   public var config: [(String, String)]
-  /// Seconds of silence that end the user's turn.
+  /// Seconds of silence that end a turn the turn detector judges unfinished.
   public var wait: Double
   public var speed: Float
   /// Take turns as lines from stdin instead of the microphone.
@@ -46,6 +46,7 @@ public func converse(_ settings: Settings) async throws {
   try await tts.initialize()
   let asr = AsrManager(models: try await AsrModels.downloadAndLoad(version: .v3))
   let vad = try await VadManager()
+  let detector = try await TurnDetector()
   let audio = Audio()
   let microphone = try audio.start(listening: !settings.typed)
   let speaker = Speaker(audio: audio, tts: tts, speed: settings.speed)
@@ -69,7 +70,7 @@ public func converse(_ settings: Settings) async throws {
       }
     } else {
       group.addTask {
-        var listener = await Listener(vad: vad, wait: settings.wait)
+        var listener = await Listener(vad: vad, detector: detector, wait: settings.wait)
         for await samples in microphone {
           for event in try await listener.feed(samples) {
             switch event {

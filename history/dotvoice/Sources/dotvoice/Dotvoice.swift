@@ -8,8 +8,8 @@ struct Dotvoice: AsyncParsableCommand {
     abstract: "Talk with an ACP agent by voice.",
     discussion: "The agent command follows `--` and defaults to claude-agent-acp.")
 
-  @Option(help: "Seconds of silence that end your turn.")
-  var wait = 1.0
+  @Option(help: "Seconds of silence that end a turn that sounds unfinished.")
+  var wait = 3.0
 
   @Option(help: "Speech rate.")
   var speed: Float = 1.0
