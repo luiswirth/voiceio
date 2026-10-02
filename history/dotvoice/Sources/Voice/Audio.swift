@@ -15,15 +15,15 @@ final class Audio: @unchecked Sendable {
   /// Starts the speaker and, if `listening`, the microphone, which it
   /// returns as 16 kHz mono samples.
   func start(listening: Bool) throws -> AsyncStream<[Float]> {
-    // Voice processing reconfigures the engine's I/O, so it comes before any
-    // connection.
+    engine.attach(player)
+    engine.connect(player, to: engine.mainMixerNode, format: Self.speechFormat)
+    // Voice processing comes after the output graph exists: enabled on an
+    // engine without one, the output unit fails to initialize (-10875).
     if listening {
       try engine.inputNode.setVoiceProcessingEnabled(true)
       engine.inputNode.voiceProcessingOtherAudioDuckingConfiguration = .init(
         enableAdvancedDucking: false, duckingLevel: .min)
     }
-    engine.attach(player)
-    engine.connect(player, to: engine.mainMixerNode, format: Self.speechFormat)
     guard listening else {
       try engine.start()
       player.play()
