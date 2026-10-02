@@ -27,6 +27,8 @@ It is a thin layer: it hears the user, hands each turn to the agent, and speaks 
   Everything about the agent belongs to the agent and its harness:
   permissions, model, effort, tools.
   A permission request that still reaches dotvoice is declined.
+  The exception is thinking, which dotvoice turns off:
+  it delays the first spoken word.
 - How to speak is the prompt's job:
   `voice-prompt.md` is appended to the agent's system prompt.
   The code does not rewrite what the agent says,

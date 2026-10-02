@@ -106,8 +106,9 @@ actor Agent {
 
 extension Agent {
   /// Opens a session in `cwd` and returns its id. `instructions` are appended
-  /// to the agent's system prompt through `_meta.systemPrompt`, which is the
-  /// Claude adapter's extension; other agents ignore it.
+  /// to the agent's system prompt, and thinking is off, since it delays the
+  /// first spoken word. Both go through `_meta`, the Claude adapter's
+  /// extension; other agents ignore it.
   func open(cwd: String, instructions: String, config: [(String, String)]) async throws -> String {
     _ = try await request(
       "initialize",
@@ -123,7 +124,10 @@ extension Agent {
       [
         "cwd": .string(cwd),
         "mcpServers": [],
-        "_meta": ["systemPrompt": ["append": .string(instructions)]],
+        "_meta": [
+          "systemPrompt": ["append": .string(instructions)],
+          "claudeCode": ["options": ["thinking": ["type": "disabled"]]],
+        ],
       ])
     guard let id = session["sessionId"]?.string else {
       throw Failure(description: "session/new returned no session id")
