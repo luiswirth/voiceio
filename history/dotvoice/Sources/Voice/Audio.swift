@@ -35,7 +35,9 @@ final class Audio: @unchecked Sendable {
     guard let converter = AVAudioConverter(from: format, to: Self.listenFormat) else {
       throw Agent.Failure(description: "cannot convert microphone format \(format)")
     }
-    converter.downmix = true
+    // Voice processing delivers its one processed signal on every channel,
+    // without a channel layout, from which a downmix makes silence.
+    converter.channelMap = [0]
     let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
     input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
       continuation.yield(Self.convert(buffer, with: converter))
