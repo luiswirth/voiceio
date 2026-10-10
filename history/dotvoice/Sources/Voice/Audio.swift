@@ -1,20 +1,42 @@
 @preconcurrency import AVFoundation
 
+/// The ends of a conversation: a microphone and a speaker.
+public protocol Audio: AnyObject, Sendable {
+  /// Starts the speaker and, if `listening`, the microphone, which it
+  /// returns as mono samples at `listenRate`.
+  func start(listening: Bool) throws -> AsyncStream<[Float]>
+  /// Queues mono samples at `speechRate` behind what is already queued.
+  /// `played` runs once they have been heard, or once `stop` discards them.
+  func play(_ samples: [Float], played: @escaping @Sendable () -> Void)
+  /// The speaker's position in speech samples. It advances while the speaker
+  /// runs, also with nothing queued, and stands still while it is paused.
+  var playhead: Int { get }
+  func pause()
+  func resume()
+  /// Discards everything queued and resets the playhead.
+  func stop()
+}
+
+/// What the speech synthesizer produces.
+public let speechRate = 24_000
+/// What voice activity detection and speech recognition consume.
+public let listenRate = 16_000
+
 /// Microphone and speaker on one engine, so that voice processing can cancel
 /// the speaker's echo out of the microphone.
-final class Audio: @unchecked Sendable {
-  /// What the speech synthesizer produces.
-  static let speechFormat = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
-  /// What voice activity detection and speech recognition consume.
+public final class EngineAudio: Audio, @unchecked Sendable {
+  static let speechFormat = AVAudioFormat(
+    standardFormatWithSampleRate: Double(speechRate), channels: 1)!
   static let listenFormat = AVAudioFormat(
-    commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+    commonFormat: .pcmFormatFloat32, sampleRate: Double(listenRate), channels: 1,
+    interleaved: false)!
 
   private let engine = AVAudioEngine()
   private let player = AVAudioPlayerNode()
 
-  /// Starts the speaker and, if `listening`, the microphone, which it
-  /// returns as 16 kHz mono samples.
-  func start(listening: Bool) throws -> AsyncStream<[Float]> {
+  public init() {}
+
+  public func start(listening: Bool) throws -> AsyncStream<[Float]> {
     engine.attach(player)
     engine.connect(player, to: engine.mainMixerNode, format: Self.speechFormat)
     // Voice processing comes after the output graph exists: enabled on an
@@ -69,9 +91,7 @@ final class Audio: @unchecked Sendable {
     return Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
   }
 
-  /// Queues speech behind what is already queued. `played` runs once it has
-  /// been heard, or once `stop` discards it.
-  func play(_ samples: [Float], played: @escaping @Sendable () -> Void) {
+  public func play(_ samples: [Float], played: @escaping @Sendable () -> Void) {
     guard
       let buffer = AVAudioPCMBuffer(
         pcmFormat: Self.speechFormat, frameCapacity: AVAudioFrameCount(samples.count))
@@ -83,20 +103,18 @@ final class Audio: @unchecked Sendable {
     player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in played() }
   }
 
-  /// The speaker's position in speech samples. It stands still while paused.
-  var playhead: Int {
+  public var playhead: Int {
     guard let now = player.lastRenderTime, let time = player.playerTime(forNodeTime: now) else {
       return 0
     }
     return Int(time.sampleTime)
   }
 
-  func pause() { player.pause() }
+  public func pause() { player.pause() }
 
-  func resume() { player.play() }
+  public func resume() { player.play() }
 
-  /// Discards everything queued and resets the playhead.
-  func stop() {
+  public func stop() {
     player.stop()
     player.play()
   }

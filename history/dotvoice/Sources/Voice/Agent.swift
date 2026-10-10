@@ -30,6 +30,11 @@ actor Agent {
     try process.run()
   }
 
+  func terminate() {
+    try? input.close()
+    if process.isRunning { process.terminate() }
+  }
+
   /// Reads the agent's messages until it exits.
   func run() async throws {
     for try await line in output.bytes.lines {
@@ -145,11 +150,12 @@ extension Agent {
     return id
   }
 
-  /// Sends one user turn and returns once the agent has finished it.
-  func prompt(session: String, text: String) async throws {
-    _ = try await request(
+  /// Sends one user turn and returns, once the agent has finished it, why it stopped.
+  func prompt(session: String, text: String) async throws -> String? {
+    try await request(
       "session/prompt",
-      ["sessionId": .string(session), "prompt": [["type": "text", "text": .string(text)]]])
+      ["sessionId": .string(session), "prompt": [["type": "text", "text": .string(text)]]]
+    )["stopReason"]?.string
   }
 
   func cancel(session: String) {

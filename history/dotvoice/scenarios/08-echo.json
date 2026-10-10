@@ -1,0 +1,7 @@
+{
+  "microphone": {"echo": 0.3, "noise": -60},
+  "steps": [
+    {"turn": ["Why did the deploy fail?"]}
+  ],
+  "agent": {"delay": 0.8, "rate": 30, "replies": ["Sure. The deploy failed because the database migration timed out after thirty seconds. The migration adds an index to the events table, which has about forty million rows, so building it takes several minutes. The usual fix is to build the index concurrently, which avoids locking the table, and to raise the statement timeout for that one step. I can make both changes and rerun the deploy, which should take about ten minutes. Want me to go ahead?"]}
+}

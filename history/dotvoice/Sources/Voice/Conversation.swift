@@ -11,6 +11,7 @@ actor Conversation {
   private let session: String
   private let speaker: Speaker
   private let asr: AsrManager
+  private let trace: Trace
 
   /// The agent's turn in progress.
   private var reply: Task<Void, Never>?
@@ -26,11 +27,12 @@ actor Conversation {
   /// Thinking longer than this, with nothing said yet, is announced.
   private static let thinkingCueDelay: Duration = .seconds(1.5)
 
-  init(agent: Agent, session: String, speaker: Speaker, asr: AsrManager) {
+  init(agent: Agent, session: String, speaker: Speaker, asr: AsrManager, trace: Trace) {
     self.agent = agent
     self.session = session
     self.speaker = speaker
     self.asr = asr
+    self.trace = trace
   }
 
   func userStarted() async {
@@ -39,6 +41,7 @@ actor Conversation {
 
   func userEnded(_ samples: [Float]) async {
     var state = TdtDecoderState.make()
+    let began = trace.now
     let text: String
     do {
       text = try await asr.transcribe(samples, decoderState: &state).text
@@ -47,6 +50,7 @@ actor Conversation {
       log("transcription failed: \(error)")
       text = ""
     }
+    trace("transcript", ["text": .string(text), "took": .number(trace.now - began)])
     if text.isEmpty {
       await speaker.resume()
     } else {
@@ -69,6 +73,7 @@ actor Conversation {
     // cancelled one to wind down.
     reply = Task {
       if let previous {
+        trace("cancel.sent")
         await agent.cancel(session: session)
         await previous.value
       }
@@ -77,9 +82,14 @@ actor Conversation {
       sentences = Sentences()
       replied = false
       cued = false
+      trace("prompt.sent", ["turn": .number(Double(turn)), "text": .string(message)])
       do {
-        try await agent.prompt(session: session, text: message)
+        let reason = try await agent.prompt(session: session, text: message)
+        trace(
+          "prompt.done",
+          ["turn": .number(Double(turn)), "stopReason": reason.map(JSON.string) ?? nil])
       } catch {
+        trace("prompt.done", ["turn": .number(Double(turn)), "error": .string("\(error)")])
         log("prompt failed: \(error)")
       }
       await finished(turn)
@@ -104,6 +114,7 @@ actor Conversation {
     switch update["sessionUpdate"]?.string {
     case "agent_message_chunk":
       guard let text = update["content"]?["text"]?.string else { return }
+      if !replied { trace("agent.first_chunk", ["turn": .number(Double(turn))]) }
       replied = true
       print(text, terminator: "")
       fflush(stdout)

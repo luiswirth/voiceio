@@ -20,8 +20,8 @@ final class TurnDetector: @unchecked Sendable {
     input = try MLMultiArray(shape: [1, NSNumber(value: Self.window)], dataType: .float32)
   }
 
-  /// Whether `turn`, the user's audio since the turn started, sounds finished.
-  func isComplete(_ turn: [Float]) throws -> Bool {
+  /// How likely `turn`, the user's audio since the turn started, sounds finished.
+  func probability(_ turn: [Float]) throws -> Float {
     let samples = turn.suffix(Self.window)
     let pointer = input.dataPointer.assumingMemoryBound(to: Float.self)
     let padding = Self.window - samples.count
@@ -31,7 +31,7 @@ final class TurnDetector: @unchecked Sendable {
     }
     let output = try model.prediction(
       from: MLDictionaryFeatureProvider(dictionary: ["audio": input]))
-    return output.featureValue(for: "probability")!.multiArrayValue![0].floatValue > 0.5
+    return output.featureValue(for: "probability")!.multiArrayValue![0].floatValue
   }
 
   /// The compiled model, fetched once into the cache at the pinned revision.

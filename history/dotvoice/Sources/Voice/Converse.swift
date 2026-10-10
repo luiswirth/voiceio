@@ -31,9 +31,9 @@ public struct Settings: Sendable {
   }
 }
 
-/// Runs a conversation with the agent until it exits, or until the typed
-/// input ends.
-public func converse(_ settings: Settings) async throws {
+/// Runs a conversation with the agent through `audio` until the agent exits,
+/// or until the microphone or the typed input ends.
+public func converse(_ settings: Settings, audio: any Audio, trace: Trace) async throws {
   let instructions =
     try settings.instructions
     ?? String(
@@ -47,42 +47,53 @@ public func converse(_ settings: Settings) async throws {
   let asr = AsrManager(models: try await AsrModels.downloadAndLoad(version: .v3))
   let vad = try await VadManager()
   let detector = try await TurnDetector()
-  let audio = Audio()
-  let microphone = try audio.start(listening: !settings.typed)
-  let speaker = Speaker(audio: audio, tts: tts, speed: settings.speed)
+  let speaker = Speaker(audio: audio, tts: tts, speed: settings.speed, trace: trace)
 
   let agent = try Agent(command: settings.command, verbose: settings.verbose)
-  try await withThrowingTaskGroup(of: Void.self) { group in
-    group.addTask { try await agent.run() }
-    let session = try await agent.open(
-      cwd: FileManager.default.currentDirectoryPath, instructions: instructions,
-      config: settings.config)
-    let conversation = Conversation(agent: agent, session: session, speaker: speaker, asr: asr)
-    group.addTask {
-      for await update in agent.updates { await conversation.update(update) }
-    }
-    if settings.typed {
+  // The group waits for the agent to exit, so the agent is ended on the way out.
+  do {
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      group.addTask { try await agent.run() }
+      let session = try await agent.open(
+        cwd: FileManager.default.currentDirectoryPath, instructions: instructions,
+        config: settings.config)
+      // The microphone opens only once the agent is ready, so that nothing
+      // said before is held back and then heard all at once.
+      let microphone = try audio.start(listening: !settings.typed)
+      let conversation = Conversation(
+        agent: agent, session: session, speaker: speaker, asr: asr, trace: trace)
       group.addTask {
-        while let line = readLine() {
-          if !line.isEmpty { await conversation.say(line) }
-        }
-        await conversation.drain()
+        for await update in agent.updates { await conversation.update(update) }
       }
-    } else {
-      group.addTask {
-        var listener = await Listener(vad: vad, detector: detector, wait: settings.wait)
-        for await samples in microphone {
-          for event in try await listener.feed(samples) {
-            switch event {
-            case .started: await conversation.userStarted()
-            case .ended(let utterance): await conversation.userEnded(utterance)
+      if settings.typed {
+        group.addTask {
+          while let line = readLine() {
+            if !line.isEmpty { await conversation.say(line) }
+          }
+          await conversation.drain()
+        }
+      } else {
+        group.addTask {
+          var listener = await Listener(
+            vad: vad, detector: detector, wait: settings.wait, trace: trace)
+          for await samples in microphone {
+            for event in try await listener.feed(samples) {
+              switch event {
+              case .started: await conversation.userStarted()
+              case .ended(let utterance): await conversation.userEnded(utterance)
+              }
             }
           }
         }
       }
+      log("listening")
+      trace("listening")
+      try await group.next()
+      group.cancelAll()
+      await agent.terminate()
     }
-    log("listening")
-    try await group.next()
-    group.cancelAll()
+  } catch {
+    await agent.terminate()
+    throw error
   }
 }

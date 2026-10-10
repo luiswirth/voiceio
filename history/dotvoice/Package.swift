@@ -14,10 +14,18 @@ let package = Package(
       dependencies: [.product(name: "FluidAudio", package: "FluidAudio")],
       resources: [.copy("voice-prompt.md")]
     ),
+    .target(
+      name: "Rehearsal",
+      dependencies: ["Voice", .product(name: "FluidAudio", package: "FluidAudio")]
+    ),
     .executableTarget(
       name: "dotvoice",
-      dependencies: ["Voice", .product(name: "ArgumentParser", package: "swift-argument-parser")]
+      dependencies: [
+        "Voice", "Rehearsal", .product(name: "ArgumentParser", package: "swift-argument-parser"),
+      ]
     ),
+    .executableTarget(name: "fake-agent"),
     .testTarget(name: "VoiceTests", dependencies: ["Voice"]),
+    .testTarget(name: "RehearsalTests", dependencies: ["Rehearsal", "Voice"]),
   ]
 )

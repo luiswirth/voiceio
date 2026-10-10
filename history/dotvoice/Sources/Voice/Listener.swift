@@ -15,6 +15,7 @@ struct Listener {
 
   private let vad: VadManager
   private let detector: TurnDetector
+  private let trace: Trace
   private let config: VadSegmentationConfig
   private let wait: Int
   private var state: VadStreamState
@@ -28,9 +29,10 @@ struct Listener {
   /// Where its speech last ended, while the user is silent.
   private var silence: Int?
 
-  init(vad: VadManager, detector: TurnDetector, wait: Double) async {
+  init(vad: VadManager, detector: TurnDetector, wait: Double, trace: Trace) async {
     self.vad = vad
     self.detector = detector
+    self.trace = trace
     var config = VadSegmentationConfig.default
     config.minSilenceDuration = Self.pause
     self.config = config
@@ -49,6 +51,7 @@ struct Listener {
       state = result.state
       switch result.event?.kind {
       case .speechStart:
+        trace("vad.start", ["audio": Self.seconds(result.event!.sampleIndex)])
         if start == nil {
           start = result.event!.sampleIndex
           events.append(.started)
@@ -56,12 +59,15 @@ struct Listener {
         silence = nil
       case .speechEnd:
         silence = result.event!.sampleIndex
-        if try detector.isComplete(audio(to: offset + recent.count)) {
-          events.append(end())
+        trace("vad.end", ["audio": Self.seconds(silence!)])
+        let probability = try detector.probability(audio(to: offset + recent.count))
+        trace("turn.verdict", ["probability": .number(Double(probability))])
+        if probability > 0.5 {
+          events.append(end(reason: "complete"))
         }
       case nil:
         if let silence, offset + recent.count - silence >= wait {
-          events.append(end())
+          events.append(end(reason: "wait"))
         }
       }
       trim()
@@ -75,11 +81,20 @@ struct Listener {
     return Array(recent[from..<min(recent.count, max(from, to - offset))])
   }
 
-  private mutating func end() -> Event {
-    let turn = audio(to: silence ?? offset + recent.count)
+  private mutating func end(reason: String) -> Event {
+    let to = silence ?? offset + recent.count
+    trace(
+      "turn.end",
+      ["reason": .string(reason), "start": Self.seconds(start ?? offset), "end": Self.seconds(to)])
+    let turn = audio(to: to)
     start = nil
     silence = nil
     return .ended(turn)
+  }
+
+  /// The time of a sample since the microphone started.
+  private static func seconds(_ sample: Int) -> JSON {
+    .number(Double(sample) / Double(VadManager.sampleRate))
   }
 
   /// Keeps the turn in progress, or else one second for the padding

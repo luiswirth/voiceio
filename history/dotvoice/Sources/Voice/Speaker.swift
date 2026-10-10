@@ -10,9 +10,10 @@ actor Speaker {
     let isReply: Bool
   }
 
-  private let audio: Audio
+  private let audio: any Audio
   private let tts: KokoroAneManager
   private let speed: Float
+  private let trace: Trace
   /// Lines handed to the speaker and not yet played back, in order.
   private var queue: [Line] = []
   /// Reply lines played back since the last `stop`.
@@ -24,10 +25,11 @@ actor Speaker {
   /// Bumped by `stop`, so that work started before it is dropped.
   private var generation = 0
 
-  init(audio: Audio, tts: KokoroAneManager, speed: Float) {
+  init(audio: any Audio, tts: KokoroAneManager, speed: Float, trace: Trace) {
     self.audio = audio
     self.tts = tts
     self.speed = speed
+    self.trace = trace
   }
 
   func say(_ text: String, isReply: Bool = true) {
@@ -38,7 +40,15 @@ actor Speaker {
       await previous?.value
       guard generation == self.generation else { return }
       do {
+        let began = trace.now
         let samples = try await tts.synthesizeDetailed(text: text, speed: speed).samples
+        trace(
+          "line.synthesized",
+          [
+            "text": .string(text), "reply": .bool(isReply),
+            "seconds": .number(Double(samples.count) / Double(speechRate)),
+            "took": .number(trace.now - began),
+          ])
         enqueue(text, samples, isReply: isReply, generation)
       } catch {
         log("speech synthesis failed: \(error)")
@@ -52,6 +62,7 @@ actor Speaker {
     // Queued behind another line, it starts where that one ends.
     let start = queue.last.map { $0.start + $0.frames } ?? audio.playhead
     queue.append(Line(text: text, frames: samples.count, start: start, isReply: isReply))
+    trace("line.queued", ["text": .string(text), "start": .number(Double(start))])
     audio.play(samples) { Task { await self.played(generation) } }
   }
 
@@ -70,9 +81,15 @@ actor Speaker {
     while !queue.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
   }
 
-  func pause() { audio.pause() }
+  func pause() {
+    trace("speaker.pause")
+    audio.pause()
+  }
 
-  func resume() { audio.resume() }
+  func resume() {
+    trace("speaker.resume")
+    audio.resume()
+  }
 
   /// Silences the speaker and drops everything not yet heard. Returns what
   /// was heard of the reply, cut at the playhead, and whether anything of it
@@ -93,6 +110,8 @@ actor Speaker {
     heard = []
     unheard = 0
     audio.stop()
-    return (parts.joined(separator: " "), cut)
+    let text = parts.joined(separator: " ")
+    trace("speaker.stop", ["heard": .string(text), "cut": .bool(cut)])
+    return (text, cut)
   }
 }

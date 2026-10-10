@@ -1,0 +1,6 @@
+{
+  "steps": [
+    {"turn": ["What time is it in Tokyo right now?"]}
+  ],
+  "agent": {"delay": 0.8, "rate": 30, "replies": ["It's about four in the morning in Tokyo."]}
+}
