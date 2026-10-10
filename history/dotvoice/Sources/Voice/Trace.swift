@@ -18,10 +18,14 @@ public final class Trace: Sendable {
   }
 
   private let start = ContinuousClock.now
+  private let clock: (@Sendable () -> Double)?
   private let state: Mutex<State>
 
-  /// A trace written to `url`, or kept nowhere if nil.
-  public init(writingTo url: URL? = nil) throws {
+  /// A trace written to `url`, or kept nowhere if nil. Its time is
+  /// `clock`'s, if given, such as the position in audio fed faster than
+  /// real time.
+  public init(writingTo url: URL? = nil, clock: (@Sendable () -> Double)? = nil) throws {
+    self.clock = clock
     var file: FileHandle?
     if let url {
       FileManager.default.createFile(atPath: url.path, contents: nil)
@@ -32,6 +36,7 @@ public final class Trace: Sendable {
 
   /// Seconds since the trace started.
   public var now: Double {
+    if let clock { return clock() }
     let elapsed = ContinuousClock.now - start
     return Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) * 1e-18
   }

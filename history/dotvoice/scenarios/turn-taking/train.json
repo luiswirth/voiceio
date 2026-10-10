@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {"turn": ["I want to check the server and", 0.8, "the logs."], "delay": 5},
+    {"turn": ["Can you look at the", 1.5, "deployment config?"], "delay": 5},
+    {"turn": ["The part that worries me is", 2.5, "the memory usage."], "delay": 5},
+    {"turn": ["So first we should", 0.8, "update the dependencies."], "delay": 5},
+    {"turn": ["If the build fails,", 1.5, "roll it back."], "delay": 5},
+    {"turn": ["Let me think about", 2.5, "which branch to use."], "delay": 5},
+    {"turn": ["Send a message to", 0.8, "the team about the outage."], "delay": 5},
+    {"turn": ["What I really need is", 1.5, "a summary of the changes."], "delay": 5},
+    {"turn": ["I want to", 0.8, "check whether the", 1.5, "deploy went through."], "delay": 5},
+    {"turn": ["Could you", 1.5, "send the report to", 2.5, "the whole team?"], "delay": 5},
+    {"turn": ["We should probably", 2.5, "move the meeting to", 0.8, "Thursday afternoon."], "delay": 5},
+    {"turn": ["What time is it in Tokyo?"], "delay": 5},
+    {"turn": ["Restart the database."], "delay": 5},
+    {"turn": ["How many users signed up yesterday?"], "delay": 5},
+    {"turn": ["Thanks, that's all for now."], "delay": 5}
+  ]
+}

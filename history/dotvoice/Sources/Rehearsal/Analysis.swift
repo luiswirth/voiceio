@@ -24,6 +24,10 @@ public struct Analysis {
     public var merged = false
     /// From the end of the user's speech to the turn ending.
     public var endLatency: Double?
+    /// What ended the turn: the turn detector, or the wait.
+    public var endReason: String?
+    /// The turn detector's probabilities at each pause, in order.
+    public var verdicts: [Double] = []
     /// From the end of the user's speech to the agent's first audible sample.
     public var responseLatency: Double?
     /// From the user's onset to the agent's voice going silent, when the
@@ -154,7 +158,11 @@ public struct Analysis {
         }
         if let end = turns.first(where: { $0.time >= step.to && $0.from < step.to + slack }) {
           row.endLatency = end.time - step.to
+          row.endReason = end.reason
           row.responseLatency = first("voice.start", after: end.time).map { $0.time - step.to }
+        }
+        row.verdicts = window.filter { $0.name == "turn.verdict" }.compactMap {
+          $0["probability"]?.number
         }
         if speaking { row.interrupted = cut }
         row.heard = heard(in: window)
@@ -235,18 +243,32 @@ public struct Analysis {
   public static func table(_ rows: [Row]) -> String {
     func seconds(_ value: Double?) -> String { value.map { String(format: "%.2f", $0) } ?? "" }
     var lines = [
-      "| scenario | step | kind | cut-offs | merged | end | response | pause | interrupted | effect | heard |",
-      "|---|---|---|---|---|---|---|---|---|---|---|",
+      "| scenario | step | kind | verdicts | cut-offs | merged | end | response | pause | interrupted | effect | heard |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in rows {
       let cells = [
-        row.scenario, row.step, row.kind, row.kind == "turn" ? String(row.cutoffs) : "",
-        row.merged ? "yes" : "", seconds(row.endLatency), seconds(row.responseLatency),
+        row.scenario, row.step, row.kind,
+        row.verdicts.map { String(format: "%.2f", $0) }.joined(separator: " "),
+        row.kind == "turn" ? String(row.cutoffs) : "", row.merged ? "yes" : "",
+        seconds(row.endLatency) + (row.endReason == "wait" ? " (wait)" : ""),
+        seconds(row.responseLatency),
         seconds(row.pauseLatency), row.interrupted.map { $0 ? "yes" : "no" } ?? "",
         row.effect ?? "", row.heard ?? "",
       ]
       lines.append("| " + cells.joined(separator: " | ") + " |")
     }
     return lines.joined(separator: "\n")
+  }
+
+  /// Turn-taking over all intended turns: how many were cut off or merged,
+  /// how many ended only by the wait, and the median end latency.
+  public static func summary(_ rows: [Row]) -> String {
+    let turns = rows.filter { $0.kind == "turn" }
+    let latencies = turns.compactMap(\.endLatency).sorted()
+    let median = latencies.isEmpty ? Double.nan : latencies[latencies.count / 2]
+    return "turns \(turns.count), cut off \(turns.count { $0.cutoffs > 0 }),"
+      + " merged \(turns.count(where: \.merged)), ended by the wait \(turns.count { $0.endReason == "wait" }),"
+      + " median end latency \(String(format: "%.2f", median)) s"
   }
 }

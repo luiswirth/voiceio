@@ -33,6 +33,36 @@ enum Signal {
       UnsafeBufferPointer(start: converted.floatChannelData![0], count: Int(converted.frameLength)))
   }
 
+  /// Reads an audio file as mono samples at `rate`, from its first channel.
+  static func read(_ url: URL, rate: Int) throws -> [Float] {
+    let file = try AVAudioFile(forReading: url)
+    let format = file.processingFormat
+    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length))!
+    try file.read(into: buffer)
+    let samples = Array(
+      UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+    return resample(samples, from: Int(format.sampleRate), to: rate)
+  }
+
+  /// `samples` with `seconds` of silence put in at the quietest 10 ms in
+  /// the middle third, as a pause between words.
+  static func pausing(_ samples: [Float], for seconds: Double, rate: Int) -> [Float] {
+    let frame = rate / 100
+    let frames = (samples.count / 3 / frame)..<(2 * samples.count / 3 / frame)
+    guard
+      let quietest = frames.min(by: {
+        level(samples, $0 * frame, frame) < level(samples, $1 * frame, frame)
+      })
+    else { return samples }
+    let at = quietest * frame + frame / 2
+    return Array(samples[..<at]) + [Float](repeating: 0, count: Int(seconds * Double(rate)))
+      + samples[at...]
+  }
+
+  private static func level(_ samples: [Float], _ from: Int, _ count: Int) -> Float {
+    samples[from..<min(samples.count, from + count)].reduce(0) { $0 + $1 * $1 }
+  }
+
   /// Cuts the silence off both ends, keeping a short margin.
   static func trim(_ samples: [Float], rate: Int, threshold: Float = 0.01) -> [Float] {
     guard let first = samples.firstIndex(where: { abs($0) > threshold }),

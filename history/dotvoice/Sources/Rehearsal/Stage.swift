@@ -37,15 +37,36 @@ final class Stage: Sendable {
       return Signal.resample(
         Signal.trim(samples, rate: speechRate), from: speechRate, to: listenRate)
     }
+    /// Phrases spoken as one utterance and cut apart between them, so that
+    /// each but the last sounds as a sentence broken off, not as one ended.
+    func utter(_ texts: [String]) async throws -> [[Float]] {
+      guard texts.count > 1, scenario.user.together else { return try await texts.asyncMap(speak) }
+      let result = try await tts.synthesizeDetailed(
+        text: texts.joined(separator: " "), voice: scenario.user.name, speed: scenario.user.speed)
+      guard let breaks = Self.breaks(result, after: texts.map { $0.split(separator: " ").count })
+      else {
+        status("cannot align \"\(texts.joined(separator: " "))\", speaking its phrases apart")
+        return try await texts.asyncMap(speak)
+      }
+      let starts = [0] + breaks.map(\.upperBound)
+      let ends = breaks.map(\.lowerBound) + [result.samples.count]
+      return zip(starts, ends).map { from, to in
+        Signal.resample(
+          Signal.trim(Array(result.samples[from..<to]), rate: speechRate), from: speechRate,
+          to: listenRate)
+      }
+    }
     for (index, step) in scenario.steps.enumerated() {
       var samples: [Float] = []
       var phrases: [(String, Int, Int)] = []
       switch step.kind {
       case .turn(let parts):
+        let texts = parts.compactMap { if case .phrase(let text) = $0 { text } else { nil } }
+        var pieces = try await utter(texts).makeIterator()
         for part in parts {
           switch part {
           case .phrase(let text):
-            let speech = try await speak(text)
+            let speech = pieces.next()!
             phrases.append((text, samples.count, samples.count + speech.count))
             samples += speech
           case .pause(let seconds):
@@ -65,6 +86,31 @@ final class Stage: Sendable {
           after: step.after, delay: step.delay, samples: samples, phrases: phrases))
     }
     return takes
+  }
+
+  /// Where to cut an utterance between its phrases, given the words in
+  /// each: the word break that ends each phrase but the last, in samples,
+  /// from the durations Kokoro gave its phonemes. Nil if the phonemes don't
+  /// align with the words.
+  static func breaks(_ result: KokoroAneSynthesisResult, after words: [Int]) -> [Range<Int>]? {
+    let scalars = Array(result.phonemes.unicodeScalars)
+    let durations = result.predictedDurations.map(Int.init)
+    // Durations cover BOS, each phoneme, and EOS.
+    guard durations.count == scalars.count + 2 else { return nil }
+    let breaks = scalars.indices.filter { index in
+      scalars[index] == " " && index > 0 && scalars[index - 1] != " "
+    }
+    guard breaks.count + 1 == words.reduce(0, +) else { return nil }
+    let frames = durations.reduce(0, +)
+    guard frames > 0 else { return nil }
+    var wordsSoFar = 0
+    return words.dropLast().map { count in
+      wordsSoFar += count
+      let space = breaks[wordsSoFar - 1] + 1
+      let start = durations[..<space].reduce(0, +)
+      let scale = Double(result.samples.count) / Double(frames)
+      return Int(Double(start) * scale)..<Int(Double(start + durations[space]) * scale)
+    }
   }
 
   init(takes: [Take], audio: SimulatedAudio, trace: Trace) {
@@ -101,8 +147,13 @@ final class Stage: Sendable {
 
   private func play(_ take: Take, at time: Double) -> Double {
     let start = audio.say(take.samples, at: time)
+    Self.record(take, at: start, in: trace)
+    return start + Double(take.samples.count) / Double(listenRate)
+  }
+
+  /// Records what the user means by a take that starts at `start`.
+  static func record(_ take: Take, at start: Double, in trace: Trace) {
     let rate = Double(listenRate)
-    let end = start + Double(take.samples.count) / rate
     trace.record(
       "user.step", at: start,
       [
@@ -119,7 +170,6 @@ final class Stage: Sendable {
           "to": .number(start + Double(phrase.to) / rate),
         ])
     }
-    return end
   }
 
   /// When a step is due, if its trigger has happened.
@@ -146,5 +196,13 @@ final class Stage: Sendable {
     let voice = events.last { $0.name == "voice.start" || $0.name == "voice.end" }
     let latest = events.filter { !$0.name.hasPrefix("user.") }.map(\.time).max() ?? since
     return sent == done && voice?.name != "voice.start" && now - max(latest, since) >= tail
+  }
+}
+
+extension Array {
+  func asyncMap<T>(_ transform: (Element) async throws -> T) async rethrows -> [T] {
+    var results: [T] = []
+    for element in self { results.append(try await transform(element)) }
+    return results
   }
 }

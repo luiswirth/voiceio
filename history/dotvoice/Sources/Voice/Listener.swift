@@ -3,8 +3,8 @@ import FluidAudio
 /// Splits the microphone stream into the user's turns. Voice activity marks
 /// the pauses, and at each pause the turn detector decides whether the turn
 /// is over; a turn it judges unfinished ends after `wait` of silence.
-struct Listener {
-  enum Event {
+public struct Listener {
+  public enum Event: Sendable {
     case started
     /// The turn's audio, from its first speech to its last.
     case ended([Float])
@@ -29,7 +29,7 @@ struct Listener {
   /// Where its speech last ended, while the user is silent.
   private var silence: Int?
 
-  init(vad: VadManager, detector: TurnDetector, wait: Double, trace: Trace) async {
+  public init(vad: VadManager, detector: TurnDetector, wait: Double, trace: Trace) async {
     self.vad = vad
     self.detector = detector
     self.trace = trace
@@ -40,7 +40,7 @@ struct Listener {
     state = await vad.makeStreamState()
   }
 
-  mutating func feed(_ samples: [Float]) async throws -> [Event] {
+  public mutating func feed(_ samples: [Float]) async throws -> [Event] {
     pending += samples
     var events: [Event] = []
     while pending.count >= VadManager.chunkSize {
@@ -77,7 +77,11 @@ struct Listener {
 
   /// The turn's audio up to the absolute sample `to`.
   private func audio(to: Int) -> [Float] {
-    let from = max(0, (start ?? offset) - offset)
+    audio(from: start ?? offset, to: to)
+  }
+
+  private func audio(from: Int, to: Int) -> [Float] {
+    let from = min(recent.count, max(0, from - offset))
     return Array(recent[from..<min(recent.count, max(from, to - offset))])
   }
 

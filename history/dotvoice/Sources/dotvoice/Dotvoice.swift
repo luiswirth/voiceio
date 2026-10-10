@@ -7,7 +7,7 @@ import Voice
 struct Dotvoice: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     abstract: "Talk with an ACP agent by voice.",
-    subcommands: [Talk.self, Rehearse.self, Analyze.self],
+    subcommands: [Talk.self, Rehearse.self, Analyze.self, Judge.self],
     defaultSubcommand: Talk.self)
 }
 
@@ -79,6 +79,18 @@ struct Rehearse: AsyncParsableCommand {
   @Option(help: "Where runs go.")
   var runs = "runs"
 
+  @Option(help: "The Kokoro voice of the user, instead of the scenario's.")
+  var voice: String?
+
+  @Option(help: "The speech rate of the user, instead of the scenario's.")
+  var userSpeed: Float?
+
+  @Option(help: "Whether the user's phrases are cut from one utterance (true) or spoken apart.")
+  var together: Bool?
+
+  @Flag(help: "Feed only the user's audio through turn detection, as fast as it runs.")
+  var offline = false
+
   @Argument(help: "The scenario file.")
   var scenario: String
 
@@ -88,9 +100,15 @@ struct Rehearse: AsyncParsableCommand {
   func run() async throws {
     let fakeAgent = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
       .deletingLastPathComponent().appending(path: "fake-agent").path
-    let run = try await rehearse(
-      scenario: scenario, settings: conversation.settings(command: command, typed: false),
-      runs: URL(fileURLWithPath: runs), fakeAgent: fakeAgent)
+    let settings = try conversation.settings(command: command, typed: false)
+    let casting = Casting(voice: voice, speed: userSpeed, together: together)
+    let run =
+      offline
+      ? try await listen(
+        scenario: scenario, settings: settings, casting: casting, runs: URL(fileURLWithPath: runs))
+      : try await rehearse(
+        scenario: scenario, settings: settings, casting: casting, runs: URL(fileURLWithPath: runs),
+        fakeAgent: fakeAgent)
     let analysis = try Analysis(trace: run.appending(path: "trace.jsonl"))
     let report = analysis.timeline() + "\n\n" + Analysis.table(analysis.rows()) + "\n"
     try report.write(to: run.appending(path: "report.txt"), atomically: true, encoding: .utf8)
@@ -120,5 +138,27 @@ struct Analyze: AsyncParsableCommand {
       rows += analysis.rows()
     }
     print(Analysis.table(rows))
+    print("\n" + Analysis.summary(rows))
+  }
+}
+
+struct Judge: AsyncParsableCommand {
+  static let configuration = CommandConfiguration(
+    abstract: "Print how finished the turn detector judges each audio file to sound.")
+
+  @Option(help: "Seconds of silence to put into each file's quietest moment in its middle third.")
+  var pause = 0.0
+
+  @Option(help: "Cut each silence inside a turn to this many seconds before judging it.")
+  var gap: Double?
+
+  @Argument(help: "Audio files, each one turn.")
+  var files: [String]
+
+  func run() async throws {
+    let probabilities = try await judge(files, pause: pause, gap: gap ?? .infinity)
+    for (file, probability) in zip(files, probabilities) {
+      print(String(format: "%.3f", probability), file)
+    }
   }
 }

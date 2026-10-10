@@ -8,6 +8,9 @@ struct Scenario: Decodable {
     /// A Kokoro voice.
     var name = "am_michael"
     var speed: Float = 1
+    /// Whether the phrases of a turn are cut from one utterance, sounding
+    /// broken off, or spoken apart, each sounding complete.
+    var together = false
   }
 
   struct Microphone: Decodable {
@@ -100,12 +103,13 @@ struct Scenario: Decodable {
 }
 
 extension Scenario.Voice {
-  private enum Keys: String, CodingKey { case name, speed }
+  private enum Keys: String, CodingKey { case name, speed, together }
 
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: Keys.self)
     name = try container.decodeIfPresent(String.self, forKey: .name) ?? "am_michael"
     speed = try container.decodeIfPresent(Float.self, forKey: .speed) ?? 1
+    together = try container.decodeIfPresent(Bool.self, forKey: .together) ?? false
   }
 }
 
