@@ -28,6 +28,8 @@ struct Models {
 /// To the client:
 /// - `{"type":"ready"}` once listening.
 /// - `{"type":"speaking"}` when the user starts speaking; the voice is paused.
+/// - `{"type":"partial","text":…}` while they speak: the turn so far, each
+///   replacing the last. The `turn` that follows is final.
 /// - `{"type":"heard","message":id,"text":…}` before a turn that cut a message:
 ///   what of it was played.
 /// - `{"type":"turn","text":…}` for a turn that transcribes to words;
@@ -56,6 +58,7 @@ public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trac
       var listener = await Listener(
         vad: models.vad, detector: models.detector, patience: patience, trace: trace)
       for await samples in microphone {
+        await engine.hear(samples)
         for event in try await listener.feed(samples) {
           switch event {
           case .started: await engine.userStarted()
@@ -120,12 +123,59 @@ actor Engine {
     }
   }
 
+  /// What the microphone heard just before the turn in progress, or of it.
+  private var audio: [Float] = []
+  private var speaking = false
+  /// How much of the turn's audio the last partial transcript covered.
+  private var transcribed = 0
+  private var partial: Task<Void, Never>?
+  /// Bumped as each turn ends, so that a late partial is dropped.
+  private var turns = 0
+  /// Audio kept before a turn starts, since speech starts before the VAD marks it.
+  private static let preroll = VadManager.sampleRate / 2
+  /// New audio between partial transcripts, and the least a turn needs for one.
+  private static let interval = VadManager.sampleRate * 7 / 10
+  private static let shortest = VadManager.sampleRate
+
+  /// Takes the microphone's input, ahead of the listener's events for it.
+  func hear(_ samples: [Float]) {
+    audio += samples
+    guard speaking else {
+      audio = Array(audio.suffix(Self.preroll))
+      return
+    }
+    guard partial == nil, audio.count >= Self.shortest, audio.count - transcribed >= Self.interval
+    else { return }
+    transcribed = audio.count
+    let samples = audio
+    let turn = turns
+    partial = Task { await transcribePartially(samples, turn) }
+  }
+
+  private func transcribePartially(_ samples: [Float], _ turn: Int) async {
+    defer { partial = nil }
+    var state = TdtDecoderState.make()
+    guard
+      let text = try? await asr.transcribe(samples, decoderState: &state).text
+        .trimmingCharacters(in: .whitespacesAndNewlines),
+      !text.isEmpty, turn == turns
+    else { return }
+    send(["type": "partial", "text": .string(text)])
+  }
+
   func userStarted() async {
+    speaking = true
+    transcribed = 0
     await speaker.pause()
     send(["type": "speaking"])
   }
 
   func userEnded(_ samples: [Float]) async {
+    speaking = false
+    turns += 1
+    audio = []
+    // The recognizer takes one transcription at a time.
+    await partial?.value
     var state = TdtDecoderState.make()
     let began = trace.now
     let text: String
