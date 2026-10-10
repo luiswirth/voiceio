@@ -28,6 +28,9 @@ public struct Listener {
   private var start: Int?
   /// Where its speech last ended, while the user is silent.
   private var silence: Int?
+  /// The longest stretch of a pause inside a turn that the turn detector
+  /// hears, so that its verdict does not depend on how long the user paused.
+  private static let gap = Int(0.3 * Double(VadManager.sampleRate))
 
   public init(vad: VadManager, detector: TurnDetector, wait: Double, trace: Trace) async {
     self.vad = vad
@@ -60,7 +63,8 @@ public struct Listener {
       case .speechEnd:
         silence = result.event!.sampleIndex
         trace("vad.end", ["audio": Self.seconds(silence!)])
-        let probability = try detector.probability(audio(to: offset + recent.count))
+        let probability = try detector.probability(
+          TurnDetector.closingSilences(in: audio(to: offset + recent.count), to: Self.gap))
         trace("turn.verdict", ["probability": .number(Double(probability))])
         if probability > 0.5 {
           events.append(end(reason: "complete"))
