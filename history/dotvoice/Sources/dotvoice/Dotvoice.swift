@@ -7,7 +7,7 @@ import Voice
 struct Dotvoice: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     abstract: "Talk with an ACP agent by voice.",
-    subcommands: [Talk.self, Rehearse.self, Analyze.self, Judge.self],
+    subcommands: [Talk.self, Engine.self, Rehearse.self, Analyze.self, Judge.self],
     defaultSubcommand: Talk.self)
 }
 
@@ -70,6 +70,20 @@ struct Talk: AsyncParsableCommand {
       conversation.settings(
         command: command.isEmpty ? ["claude-agent-acp"] : command, typed: stdin),
       audio: EngineAudio(), trace: Trace(writingTo: trace.map { URL(fileURLWithPath: $0) }))
+  }
+}
+
+struct Engine: AsyncParsableCommand {
+  static let configuration = CommandConfiguration(
+    abstract: "Serve the microphone and the speaker to a client, as JSON lines.",
+    discussion: "For a client that holds the conversation itself; see `serveEngine`.")
+
+  @OptionGroup var conversation: ConversationOptions
+
+  func run() async throws {
+    let settings = try conversation.settings(command: [], typed: false)
+    try await serveEngine(
+      patience: settings.patience, speed: settings.speed, audio: EngineAudio(), trace: Trace())
   }
 }
 

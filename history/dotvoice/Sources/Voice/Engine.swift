@@ -1,0 +1,158 @@
+import FluidAudio
+import Foundation
+
+/// The models that dotvoice hears and speaks with.
+struct Models {
+  let tts: KokoroAneManager
+  let asr: AsrManager
+  let vad: VadManager
+  let detector: TurnDetector
+
+  static func load(speed: Float) async throws -> Models {
+    log("loading models")
+    let tts = KokoroAneManager()
+    try await tts.initialize()
+    // The first synthesis is slow, so it happens here rather than before
+    // the first spoken word.
+    _ = try await tts.synthesizeDetailed(text: "Ready.", speed: speed)
+    return Models(
+      tts: tts, asr: AsrManager(models: try await AsrModels.downloadAndLoad(version: .v3)),
+      vad: try await VadManager(), detector: try await TurnDetector())
+  }
+}
+
+/// Serves dotvoice as a speech engine for a client that holds the
+/// conversation itself, such as a Hivemind client: JSON lines on stdin and
+/// stdout, until stdin ends.
+///
+/// To the client:
+/// - `{"type":"ready"}` once listening.
+/// - `{"type":"speaking"}` when the user starts speaking; the voice is paused.
+/// - `{"type":"heard","message":id,"text":…}` before a turn that cut a message:
+///   what of it was played.
+/// - `{"type":"turn","text":…}` for a turn that transcribes to words;
+///   everything not yet played is dropped. One that does not resumes the voice.
+///
+/// From the client:
+/// - `{"type":"say","message":id,"text":…}` appends text to a message, spoken
+///   sentence by sentence. The id is the client's.
+/// - `{"type":"end","message":id}` completes a message.
+/// - `{"type":"stop"}` drops everything not yet played.
+public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trace: Trace)
+  async throws
+{
+  AppLogger.minimumLevel = .warning
+  let models = try await Models.load(speed: speed)
+  let engine = Engine(
+    speaker: Speaker(audio: audio, tts: models.tts, speed: speed, trace: trace),
+    asr: models.asr, trace: trace)
+  let microphone = try audio.start(listening: true)
+  try await withThrowingTaskGroup(of: Void.self) { group in
+    group.addTask {
+      for try await line in FileHandle.standardInput.bytes.lines { await engine.receive(line) }
+    }
+    group.addTask {
+      var listener = await Listener(
+        vad: models.vad, detector: models.detector, patience: patience, trace: trace)
+      for await samples in microphone {
+        for event in try await listener.feed(samples) {
+          switch event {
+          case .started: await engine.userStarted()
+          case .ended(let utterance): await engine.userEnded(utterance)
+          }
+        }
+      }
+    }
+    log("listening")
+    send(["type": "ready"])
+    try await group.next()
+    group.cancelAll()
+  }
+}
+
+/// The engine's side of the floor: the user's turns go out, the messages
+/// to speak come in.
+actor Engine {
+  private let speaker: Speaker
+  private let asr: AsrManager
+  private let trace: Trace
+  /// The messages being spoken, each cut into sentences as it streams.
+  private var messages: [String: Sentences] = [:]
+  /// Messages the user cut in on, whose further text is not spoken.
+  private var cut: Set<String> = []
+  /// The message whose text was handed to the speaker last.
+  private var current: String?
+
+  init(speaker: Speaker, asr: AsrManager, trace: Trace) {
+    self.speaker = speaker
+    self.asr = asr
+    self.trace = trace
+  }
+
+  func receive(_ line: String) async {
+    guard let request = try? JSONDecoder().decode(JSON.self, from: Data(line.utf8)) else {
+      log("not a JSON line: \(line)")
+      return
+    }
+    let message = request["message"]?.string
+    switch request["type"]?.string {
+    case "say":
+      guard let message, let text = request["text"]?.string, !cut.contains(message) else { return }
+      current = message
+      for sentence in messages[message, default: Sentences()].add(text) {
+        await speaker.say(sentence)
+      }
+    case "end":
+      guard let message else { return }
+      if cut.remove(message) != nil { return }
+      current = message
+      var rest = messages.removeValue(forKey: message) ?? Sentences()
+      for sentence in rest.flush() {
+        await speaker.say(sentence)
+      }
+    case "stop":
+      _ = await speaker.stop()
+      cut.formUnion(messages.keys)
+      messages = [:]
+    default:
+      log("unknown request: \(line)")
+    }
+  }
+
+  func userStarted() async {
+    await speaker.pause()
+    send(["type": "speaking"])
+  }
+
+  func userEnded(_ samples: [Float]) async {
+    var state = TdtDecoderState.make()
+    let began = trace.now
+    let text: String
+    do {
+      text = try await asr.transcribe(samples, decoderState: &state).text
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    } catch {
+      log("transcription failed: \(error)")
+      text = ""
+    }
+    trace("transcript", ["text": .string(text), "took": .number(trace.now - began)])
+    guard !text.isEmpty else {
+      await speaker.resume()
+      return
+    }
+    let (heard, unplayed) = await speaker.stop()
+    if let current, unplayed || messages[current] != nil {
+      send(["type": "heard", "message": .string(current), "text": .string(heard)])
+    }
+    cut.formUnion(messages.keys)
+    messages = [:]
+    send(["type": "turn", "text": .string(text)])
+  }
+}
+
+/// Writes one line to the client.
+private func send(_ message: [String: JSON]) {
+  var line = (try? JSONEncoder().encode(JSON.object(message))) ?? Data()
+  line.append(0x0A)
+  FileHandle.standardOutput.write(line)
+}
