@@ -38,3 +38,12 @@ It is a thin layer: it hears the user, hands each turn to the agent, and speaks 
   The code does not rewrite what the agent says,
   beyond dropping markup that would be read aloud.
 - Stdout carries only the conversation, stderr the status.
+
+## Rehearsal
+
+- The voice layer is measured on staged conversations, in real time:
+  `dotvoice rehearse` plays a scenario from `scenarios/` through simulated audio ends,
+  against a scripted fake agent unless an agent command is given.
+  Each run leaves its trace and recording in `runs/`, which stays out of git;
+  `dotvoice analyze` turns traces into a timeline and metrics.
+- `research/` holds the experience the work aims for, and the log of what was tried.
