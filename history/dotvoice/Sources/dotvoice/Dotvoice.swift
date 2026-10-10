@@ -13,7 +13,14 @@ struct Dotvoice: AsyncParsableCommand {
 
 /// How dotvoice runs a conversation, wherever its audio comes from.
 struct ConversationOptions: ParsableArguments {
-  @Option(help: "Seconds of silence that end a turn that sounds unfinished.")
+  @Option(help: "Seconds a pause lasts before the turn detector may end the turn.")
+  var settle = 0.75
+
+  @Option(
+    help: "Probability of being finished above which the turn detector ends a turn; 1 never does.")
+  var confidence = 0.95
+
+  @Option(help: "Seconds of silence that end a turn the turn detector does not.")
   var wait = 3.0
 
   @Option(help: "Speech rate.")
@@ -37,7 +44,8 @@ struct ConversationOptions: ParsableArguments {
     return Settings(
       command: command,
       instructions: try prompt.map { try String(contentsOfFile: $0, encoding: .utf8) },
-      config: config, wait: wait, speed: speed, typed: typed, verbose: verbose)
+      config: config, patience: Patience(settle: settle, confidence: confidence, wait: wait),
+      speed: speed, typed: typed, verbose: verbose)
   }
 }
 

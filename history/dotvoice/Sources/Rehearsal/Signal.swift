@@ -63,13 +63,21 @@ enum Signal {
     samples[from..<min(samples.count, from + count)].reduce(0) { $0 + $1 * $1 }
   }
 
-  /// Cuts the silence off both ends, keeping a short margin.
-  static func trim(_ samples: [Float], rate: Int, threshold: Float = 0.01) -> [Float] {
-    guard let first = samples.firstIndex(where: { abs($0) > threshold }),
-      let last = samples.lastIndex(where: { abs($0) > threshold })
+  /// Cuts the silence off both ends, keeping a short margin. Silence is a
+  /// 10 ms frame far quieter than the loudest one, so that a recording's
+  /// noise floor counts as silence too.
+  static func trim(_ samples: [Float], rate: Int) -> [Float] {
+    let frame = rate / 100
+    let levels = stride(from: 0, to: samples.count, by: frame).map {
+      (level(samples, $0, frame) / Float(frame)).squareRoot()
+    }
+    let floor = max(0.003, (levels.max() ?? 0) * 0.05)
+    guard let first = levels.firstIndex(where: { $0 > floor }),
+      let last = levels.lastIndex(where: { $0 > floor })
     else { return [] }
     let margin = rate / 50
-    return Array(samples[max(0, first - margin)...min(samples.count - 1, last + margin)])
+    return Array(
+      samples[max(0, first * frame - margin)..<min(samples.count, (last + 1) * frame + margin)])
   }
 
   /// A cough: a burst of filtered noise with a sharp onset and a decay.

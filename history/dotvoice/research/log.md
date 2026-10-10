@@ -52,3 +52,37 @@ Found on the way:
   The staged sets overstate cut-offs, and measure the unfinished side poorly.
 - Kokoro crashes the process in libBNNS on some inputs on macOS 27, deterministically
   ("The thing I'm worried about is the memory usage."); FluidAudio issue 889.
+
+## 2026-10-10: Human turns played through the listener
+
+Smart Turn's test set (`pipecat-ai/smart-turn-data-v3.2-test`, CC BY 4.0) supplies human English turns labeled finished or unfinished.
+`research/fetch-human-clips.py` fetches 150 of each into `runs/human-clips` (never committed),
+keeping only clips with silence around their speech, and writes scenarios that play them as recordings: `all.json` and a 20-clip `sample.json`.
+They measure turn detection only; the end-to-end scenarios keep Kokoro as the user, as decided.
+An unfinished clip counts as cut off unless only the wait ends it.
+
+## 2026-10-10: A turn ends only after a settled pause
+
+With the human clips, offline: the listener cut off 24 of 150 finished turns and 23 of 150 unfinished ones.
+The finished ones pause inside, and Smart Turn judged them finished at the pause's first chunk.
+
+`research/patience.py` replays a trace recorded with `--confidence 1`, where the detector judges every chunk of every pause and never ends a turn,
+against policies of how long a pause must last and how confident the detector must be.
+Every tenth clip in three is held out.
+
+Change: the detector judges through each pause, and ends the turn once the pause has lasted `--settle` (0.75 s) with a probability above `--confidence` (0.95).
+`--wait` (3 s) still ends any turn.
+
+Held out, 45 clips each:
+
+- Before: finished cut off 10, unfinished cut off 7, median end latency 0.72 s.
+- Settle 0.5 s, confidence 0.95: 6, 6, 0.97 s.
+- Settle 0.75 s, confidence 0.95: 4, 5, 1.26 s.
+
+All 300 clips with the change: finished cut off 24 → 5, unfinished 23 → 12, median end latency 0.72 → 1.24 s.
+The 20-clip sample in real time: finished cut off 0 of 10, unfinished 2 of 10, median end latency 1.22 s.
+
+Kokoro scenarios, offline: question 0.67 → 1.23 s end latency; 1.5 s pause 0.80 → 2.58 s, as Kokoro's verdicts after the pause hover just under 0.95;
+3 s pause 0.82 → 1.59 s. The staged sets still show the cut-offs that come from Kokoro sounding finished.
+
+The cost is half a second on every turn, against the 0.5 s target in `experience.md`; cut-offs rank first there.

@@ -1,6 +1,21 @@
 import FluidAudio
 import Foundation
 
+/// When the user's turn ends: once a pause has lasted `settle`, as soon as
+/// the turn detector's probability that the turn is finished exceeds
+/// `confidence`, and otherwise once the pause has lasted `wait`.
+public struct Patience: Sendable {
+  public var settle: Double
+  public var confidence: Double
+  public var wait: Double
+
+  public init(settle: Double, confidence: Double, wait: Double) {
+    self.settle = settle
+    self.confidence = confidence
+    self.wait = wait
+  }
+}
+
 /// How a conversation is set up.
 public struct Settings: Sendable {
   /// The agent command, an ACP agent on stdin and stdout.
@@ -9,22 +24,21 @@ public struct Settings: Sendable {
   public var instructions: String?
   /// Agent config options to set, as ACP `configId` and value.
   public var config: [(String, String)]
-  /// Seconds of silence that end a turn the turn detector judges unfinished.
-  public var wait: Double
+  public var patience: Patience
   public var speed: Float
   /// Take turns as lines from stdin instead of the microphone.
   public var typed: Bool
   public var verbose: Bool
 
   public init(
-    command: [String], instructions: String?, config: [(String, String)], wait: Double,
+    command: [String], instructions: String?, config: [(String, String)], patience: Patience,
     speed: Float,
     typed: Bool, verbose: Bool
   ) {
     self.command = command
     self.instructions = instructions
     self.config = config
-    self.wait = wait
+    self.patience = patience
     self.speed = speed
     self.typed = typed
     self.verbose = verbose
@@ -75,7 +89,7 @@ public func converse(_ settings: Settings, audio: any Audio, trace: Trace) async
       } else {
         group.addTask {
           var listener = await Listener(
-            vad: vad, detector: detector, wait: settings.wait, trace: trace)
+            vad: vad, detector: detector, patience: settings.patience, trace: trace)
           for await samples in microphone {
             for event in try await listener.feed(samples) {
               switch event {

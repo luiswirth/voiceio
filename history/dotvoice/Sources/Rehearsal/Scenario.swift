@@ -28,6 +28,8 @@ struct Scenario: Decodable {
       /// Speech that acknowledges without taking the turn, such as "mhm".
       case backchannel(String)
       case cough(seconds: Double)
+      /// A recorded turn, labeled finished or not.
+      case recording(URL, finished: Bool)
     }
 
     enum Part: Decodable {
@@ -52,7 +54,9 @@ struct Scenario: Decodable {
     /// Seconds from that event to the step's start.
     let delay: Double
 
-    private enum Keys: String, CodingKey { case turn, backchannel, cough, after, delay }
+    private enum Keys: String, CodingKey {
+      case turn, backchannel, cough, recording, finished, after, delay
+    }
 
     init(from decoder: Decoder) throws {
       let container = try decoder.container(keyedBy: Keys.self)
@@ -62,11 +66,17 @@ struct Scenario: Decodable {
         kind = .backchannel(text)
       } else if let seconds = try container.decodeIfPresent(Double.self, forKey: .cough) {
         kind = .cough(seconds: seconds)
+      } else if let path = try container.decodeIfPresent(String.self, forKey: .recording) {
+        // Relative to the scenario's file.
+        let directory = decoder.userInfo[.scenarioDirectory] as? URL
+        kind = .recording(
+          URL(fileURLWithPath: path, relativeTo: directory),
+          finished: try container.decodeIfPresent(Bool.self, forKey: .finished) ?? true)
       } else {
         throw DecodingError.dataCorrupted(
           .init(
             codingPath: decoder.codingPath,
-            debugDescription: "a step is a turn, a backchannel or a cough"))
+            debugDescription: "a step is a turn, a backchannel, a cough or a recording"))
       }
       after = try container.decodeIfPresent(String.self, forKey: .after) ?? "previous"
       delay =
@@ -78,6 +88,7 @@ struct Scenario: Decodable {
       case .turn: "turn"
       case .backchannel: "backchannel"
       case .cough: "cough"
+      case .recording(_, let finished): finished ? "turn" : "unfinished"
       }
     }
   }
@@ -121,4 +132,9 @@ extension Scenario.Microphone {
     echo = try container.decodeIfPresent(Float.self, forKey: .echo) ?? 0
     noise = try container.decodeIfPresent(Float.self, forKey: .noise)
   }
+}
+
+extension CodingUserInfoKey {
+  /// The directory of the scenario's file, as a URL.
+  static let scenarioDirectory = CodingUserInfoKey(rawValue: "scenarioDirectory")!
 }

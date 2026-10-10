@@ -150,7 +150,7 @@ public struct Analysis {
         $0.name == "cancel.sent"
           || ($0.name == "prompt.sent" && $0["text"]?.string?.hasPrefix("[interrupted") == true)
       }
-      if step.kind == "turn" {
+      if step.kind == "turn" || step.kind == "unfinished" {
         row.cutoffs = turns.count { $0.time > step.from && $0.time < step.to }
         row.merged = turns.contains { turn in
           overlaps(turn, step)
@@ -159,6 +159,8 @@ public struct Analysis {
         if let end = turns.first(where: { $0.time >= step.to && $0.from < step.to + slack }) {
           row.endLatency = end.time - step.to
           row.endReason = end.reason
+          // An unfinished turn should end only by the wait.
+          if step.kind == "unfinished", end.reason != "wait" { row.cutoffs += 1 }
           row.responseLatency = first("voice.start", after: end.time).map { $0.time - step.to }
         }
         row.verdicts = window.filter { $0.name == "turn.verdict" }.compactMap {
@@ -250,7 +252,8 @@ public struct Analysis {
       let cells = [
         row.scenario, row.step, row.kind,
         row.verdicts.map { String(format: "%.2f", $0) }.joined(separator: " "),
-        row.kind == "turn" ? String(row.cutoffs) : "", row.merged ? "yes" : "",
+        row.kind == "turn" || row.kind == "unfinished" ? String(row.cutoffs) : "",
+        row.merged ? "yes" : "",
         seconds(row.endLatency) + (row.endReason == "wait" ? " (wait)" : ""),
         seconds(row.responseLatency),
         seconds(row.pauseLatency), row.interrupted.map { $0 ? "yes" : "no" } ?? "",
@@ -265,10 +268,13 @@ public struct Analysis {
   /// how many ended only by the wait, and the median end latency.
   public static func summary(_ rows: [Row]) -> String {
     let turns = rows.filter { $0.kind == "turn" }
+    let unfinished = rows.filter { $0.kind == "unfinished" }
     let latencies = turns.compactMap(\.endLatency).sorted()
     let median = latencies.isEmpty ? Double.nan : latencies[latencies.count / 2]
     return "turns \(turns.count), cut off \(turns.count { $0.cutoffs > 0 }),"
       + " merged \(turns.count(where: \.merged)), ended by the wait \(turns.count { $0.endReason == "wait" }),"
       + " median end latency \(String(format: "%.2f", median)) s"
+      + (unfinished.isEmpty
+        ? "" : "; unfinished \(unfinished.count), cut off \(unfinished.count { $0.cutoffs > 0 })")
   }
 }

@@ -1,8 +1,8 @@
 import FluidAudio
 
 /// Splits the microphone stream into the user's turns. Voice activity marks
-/// the pauses, and at each pause the turn detector decides whether the turn
-/// is over; a turn it judges unfinished ends after `wait` of silence.
+/// the pauses, and through each pause the turn detector judges whether the
+/// turn is over, as `patience` sets out.
 public struct Listener {
   public enum Event: Sendable {
     case started
@@ -17,7 +17,7 @@ public struct Listener {
   private let detector: TurnDetector
   private let trace: Trace
   private let config: VadSegmentationConfig
-  private let wait: Int
+  private let patience: Patience
   private var state: VadStreamState
   /// Input not yet filling a whole VAD chunk.
   private var pending: [Float] = []
@@ -32,14 +32,14 @@ public struct Listener {
   /// hears, so that its verdict does not depend on how long the user paused.
   private static let gap = Int(0.3 * Double(VadManager.sampleRate))
 
-  public init(vad: VadManager, detector: TurnDetector, wait: Double, trace: Trace) async {
+  public init(vad: VadManager, detector: TurnDetector, patience: Patience, trace: Trace) async {
     self.vad = vad
     self.detector = detector
     self.trace = trace
     var config = VadSegmentationConfig.default
     config.minSilenceDuration = Self.pause
     self.config = config
-    self.wait = Int(wait * Double(VadManager.sampleRate))
+    self.patience = patience
     state = await vad.makeStreamState()
   }
 
@@ -63,20 +63,36 @@ public struct Listener {
       case .speechEnd:
         silence = result.event!.sampleIndex
         trace("vad.end", ["audio": Self.seconds(silence!)])
-        let probability = try detector.probability(
-          TurnDetector.closingSilences(in: audio(to: offset + recent.count), to: Self.gap))
-        trace("turn.verdict", ["probability": .number(Double(probability))])
-        if probability > 0.5 {
-          events.append(end(reason: "complete"))
-        }
+        if let event = try judge() { events.append(event) }
       case nil:
-        if let silence, offset + recent.count - silence >= wait {
+        guard let silence else { break }
+        if Self.seconds(between: silence, and: offset + recent.count) >= patience.wait {
           events.append(end(reason: "wait"))
+        } else if let event = try judge() {
+          events.append(event)
         }
       }
       trim()
     }
     return events
+  }
+
+  /// Judges the turn so far, during a pause, and ends it if it sounds
+  /// finished and the pause has settled.
+  private mutating func judge() throws -> Event? {
+    guard let silence else { return nil }
+    let now = offset + recent.count
+    let probability = try detector.probability(
+      TurnDetector.closingSilences(in: audio(to: now), to: Self.gap))
+    let paused = Self.seconds(between: silence, and: now)
+    trace(
+      "turn.verdict", ["probability": .number(Double(probability)), "silence": .number(paused)])
+    guard paused >= patience.settle, Double(probability) > patience.confidence else { return nil }
+    return end(reason: "complete")
+  }
+
+  private static func seconds(between from: Int, and to: Int) -> Double {
+    Double(to - from) / Double(VadManager.sampleRate)
   }
 
   /// The turn's audio up to the absolute sample `to`.

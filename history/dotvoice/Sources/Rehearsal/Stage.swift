@@ -76,6 +76,9 @@ final class Stage: Sendable {
       case .backchannel(let text):
         samples = try await speak(text)
         phrases.append((text, 0, samples.count))
+      case .recording(let url, _):
+        samples = Signal.trim(try Signal.read(url, rate: listenRate), rate: listenRate)
+        phrases.append((url.deletingPathExtension().lastPathComponent, 0, samples.count))
       case .cough(let seconds):
         samples = Signal.cough(seconds: seconds, rate: listenRate, random: &random)
         phrases.append(("(cough)", 0, samples.count))

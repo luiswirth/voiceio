@@ -47,7 +47,7 @@ public func rehearse(
 
   let conversation = Task { [settings] in try await converse(settings, audio: audio, trace: trace) }
   let timedOut = await stage.perform(
-    tail: scenario.tail ?? settings.wait + 2, timeout: scenario.timeout)
+    tail: scenario.tail ?? settings.patience.wait + 2, timeout: scenario.timeout)
   trace("run.end", ["timedOut": .bool(timedOut)])
   audio.finish()
   try await conversation.value
@@ -88,7 +88,7 @@ public func listen(
     truth.append((take, start))
     track += [Float](repeating: 0, count: start - track.count) + take.samples
   }
-  track += [Float](repeating: 0, count: Int((settings.wait + 2) * Double(listenRate)))
+  track += [Float](repeating: 0, count: Int((settings.patience.wait + 2) * Double(listenRate)))
   var random = Random(seed: 1)
   if let level = scenario.microphone.noise {
     let amplitude = pow(10, level / 20)
@@ -106,7 +106,7 @@ public func listen(
   }
 
   var listener = await Listener(
-    vad: try await VadManager(), detector: try await TurnDetector(), wait: settings.wait,
+    vad: try await VadManager(), detector: try await TurnDetector(), patience: settings.patience,
     trace: trace)
   let asr = AsrManager(models: try await AsrModels.downloadAndLoad(version: .v3))
   var from = 0
@@ -127,7 +127,9 @@ public func listen(
 
 private func load(_ path: String, casting: Casting) throws -> (Scenario, String) {
   let url = URL(fileURLWithPath: path)
-  var scenario = try JSONDecoder().decode(Scenario.self, from: Data(contentsOf: url))
+  let decoder = JSONDecoder()
+  decoder.userInfo[.scenarioDirectory] = url.deletingLastPathComponent()
+  var scenario = try decoder.decode(Scenario.self, from: Data(contentsOf: url))
   if let voice = casting.voice { scenario.user.name = voice }
   if let speed = casting.speed { scenario.user.speed = speed }
   if let together = casting.together { scenario.user.together = together }
@@ -155,7 +157,9 @@ private func describe(_ scenario: Scenario, name: String, settings: Settings, ag
 {
   [
     "scenario": .string(name), "agent": agent,
-    "wait": .number(settings.wait), "speed": .number(Double(settings.speed)),
+    "settle": .number(settings.patience.settle),
+    "confidence": .number(settings.patience.confidence), "wait": .number(settings.patience.wait),
+    "speed": .number(Double(settings.speed)),
     "voice": .string(scenario.user.name), "userSpeed": .number(Double(scenario.user.speed)),
     "echo": .number(Double(scenario.microphone.echo)),
     "noise": scenario.microphone.noise.map { .number(Double($0)) } ?? nil,
