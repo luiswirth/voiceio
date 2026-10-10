@@ -23,7 +23,7 @@ struct Models {
 
 /// Serves dotvoice as a speech engine for a client that holds the
 /// conversation itself, such as a Hivemind client: JSON lines on stdin and
-/// stdout, until stdin ends.
+/// stdout, until stdin ends, when it exits.
 ///
 /// To the client:
 /// - `{"type":"ready"}` once listening.
@@ -31,7 +31,8 @@ struct Models {
 /// - `{"type":"heard","message":id,"text":…}` before a turn that cut a message:
 ///   what of it was played.
 /// - `{"type":"turn","text":…}` for a turn that transcribes to words;
-///   everything not yet played is dropped. One that does not resumes the voice.
+///   everything not yet played is dropped.
+/// - `{"type":"listening"}` for a turn that does not; the voice resumes.
 ///
 /// From the client:
 /// - `{"type":"say","message":id,"text":…}` appends text to a message, spoken
@@ -138,6 +139,7 @@ actor Engine {
     trace("transcript", ["text": .string(text), "took": .number(trace.now - began)])
     guard !text.isEmpty else {
       await speaker.resume()
+      send(["type": "listening"])
       return
     }
     let (heard, unplayed) = await speaker.stop()
