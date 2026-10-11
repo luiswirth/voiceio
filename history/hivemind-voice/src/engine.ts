@@ -23,7 +23,16 @@ export type FromEngine =
 	| { type: "listening" }
 	// Answers each `listen`, once it took effect: whether the engine listens.
 	// Closing answers after the turn it finished.
-	| { type: "mic"; on: boolean };
+	| { type: "mic"; on: boolean }
+	// The microphone's audio from `from` to `to`, in positions as `hear`
+	// gives them, is accounted for: in the turns sent, or silence. A
+	// stretch of listening starts at `from`, and audio before it never
+	// reached the stretch, so whatever of it the client kept is the
+	// client's to `transcribe`. `to` only grows within a stretch.
+	| { type: "covered"; from: number; to: number }
+	// Answers `transcribe`, with the text, or why it failed.
+	| { type: "transcript"; id: string; text: string }
+	| { type: "transcript"; id: string; error: string };
 
 // From the client.
 export type ToEngine =
@@ -37,18 +46,28 @@ export type ToEngine =
 	| { type: "finish" }
 	// Starts or stops listening to the microphone, stopped at first.
 	// Stopping finishes the turn in progress.
-	| { type: "listen"; on: boolean };
+	| { type: "listen"; on: boolean }
+	// Transcribes audio apart from listening, as the client recovers what
+	// listening missed: a `transcript` with the id answers.
+	| { type: "transcribe"; id: string; samples: Float32Array };
 
 // Audio kept before a turn starts, since speech starts before the VAD marks it.
 const preroll = listenRate / 2;
 // New audio between partial transcripts, and the least a turn needs for one.
 const interval = (listenRate * 7) / 10;
 const shortest = listenRate;
+// How much covered audio is reported at once, at least, between turns.
+const reporting = listenRate;
+
+// A stretch of listening: contiguous audio, from the position `from` up to
+// `next`, of which everything before `covered` is accounted for.
+type Stretch = { from: number; next: number; covered: number };
 
 // The voice's side of the floor, for a client that holds the conversation
 // itself: the user's turns go out, the messages to speak come in. The
 // client owns the microphone, whose samples it hands to `hear`, and the
-// speaker, given as `player`.
+// speaker, given as `player`. The client keeps the microphone's audio
+// until it is `covered`, so that none is lost when the engine is.
 export class Engine {
 	private readonly models: Models;
 	private readonly speaker: Speaker;
@@ -78,6 +97,12 @@ export class Engine {
 	private requests: Promise<void> = Promise.resolve();
 	private listener: Listener;
 	private heardEpoch = 0;
+	// Where the listener's first sample is.
+	private base = 0;
+	private stretch: Stretch | null = null;
+	// Turns ended early whose transcripts are not sent yet, during which
+	// nothing more is covered.
+	private finishing = 0;
 
 	constructor(
 		models: Models,
@@ -105,10 +130,13 @@ export class Engine {
 		return this.requests;
 	}
 
-	// Takes the microphone's samples at `listenRate`, in order.
-	hear(samples: Float32Array): Promise<void> {
+	// Takes the microphone's samples at `listenRate`, in order. `at` is the
+	// position of the first, counted by the client; it skips ahead over
+	// audio that did not arrive, which starts a new stretch. Without it, the
+	// samples follow the ones before.
+	hear(samples: Float32Array, at?: number): Promise<void> {
 		this.microphone = this.microphone
-			.then(() => this.listen(samples))
+			.then(() => this.listen(samples, at))
 			.catch((error) => log(`listening failed: ${error}`));
 		return this.microphone;
 	}
@@ -122,24 +150,33 @@ export class Engine {
 		);
 	}
 
-	private async listen(samples: Float32Array): Promise<void> {
+	private async listen(samples: Float32Array, at?: number): Promise<void> {
 		// Not listening, the microphone's input is dropped; listening again
 		// starts from a fresh listener, with no turn left open.
-		const epoch = this.accept(samples);
-		if (epoch === null) return;
+		const accepted = this.accept(samples, at);
+		if (accepted === null) return;
+		const { epoch, position } = accepted;
 		// A turn ended early starts a fresh listener too.
 		if (epoch !== this.heardEpoch) {
 			this.heardEpoch = epoch;
 			this.listener = this.newListener();
+			this.base = position;
 		}
 		for (const event of await this.listener.feed(samples)) {
 			if (event.kind === "started") await this.userStarted(epoch);
-			else await this.userEnded(event.turn, epoch);
+			else if (!(await this.userEnded(event.turn, epoch))) return;
 		}
+		if (epoch === this.epoch && !this.speaking)
+			this.cover(this.base + this.listener.kept, false);
 	}
 
 	private async handle(request: ToEngine): Promise<void> {
-		this.trace.event("engine.received", { request });
+		this.trace.event("engine.received", {
+			request:
+				request.type === "transcribe"
+					? { ...request, samples: request.samples.length }
+					: request,
+		});
 		switch (request.type) {
 			case "say": {
 				if (this.cut.has(request.message)) return;
@@ -166,9 +203,14 @@ export class Engine {
 					this.listening = request.on;
 					if (!request.on) {
 						await this.finish();
-						// Listening again starts from a fresh listener, with no turn left open.
-						this.epoch += 1;
-						this.audio.clear();
+						// Listening again starts a new stretch, with no turn left open.
+						if (this.speaking) this.restart(null);
+						else {
+							if (this.stretch !== null) this.cover(this.stretch.next, true);
+							this.stretch = null;
+							this.epoch += 1;
+							this.audio.clear();
+						}
 					}
 				}
 				this.send({ type: "mic", on: this.listening });
@@ -181,17 +223,69 @@ export class Engine {
 				this.speaker.stop();
 				this.dropMessages();
 				return;
+			case "transcribe":
+				// Apart from the requests, which a long transcription would hold up.
+				void this.transcribe(request.id, request.samples);
+				return;
+		}
+	}
+
+	private async transcribe(id: string, samples: Float32Array): Promise<void> {
+		try {
+			const text = await this.models.asr.transcribe(samples);
+			this.send({ type: "transcript", id, text });
+		} catch (error) {
+			this.send({ type: "transcript", id, error: String(error) });
 		}
 	}
 
 	// Takes the microphone's input, ahead of the listener's events for it.
 	// Returns null while not listening, or else which stretch of listening it
-	// belongs to.
-	private accept(samples: Float32Array): number | null {
+	// belongs to, and where it starts.
+	private accept(
+		samples: Float32Array,
+		at: number | undefined,
+	): { epoch: number; position: number } | null {
 		if (!this.listening) return null;
+		const position = at ?? this.stretch?.next ?? 0;
+		if (this.stretch === null || position !== this.stretch.next)
+			this.restart(position);
+		const stretch = this.stretch as Stretch | null;
+		if (stretch !== null) stretch.next = position + samples.length;
 		this.audio.push(samples);
 		this.schedulePartial();
-		return this.epoch;
+		return { epoch: this.epoch, position };
+	}
+
+	// Starts a new stretch at `position`, or none, dropping the turn in
+	// progress, whose audio the client still keeps.
+	private restart(position: number | null): void {
+		if (this.speaking) {
+			this.speaking = false;
+			this.turns += 1;
+			this.speaker.resume();
+			this.send({ type: "listening" });
+		}
+		this.epoch += 1;
+		this.audio.clear();
+		this.stretch =
+			position === null
+				? null
+				: { from: position, next: position, covered: position };
+		if (position !== null)
+			this.send({ type: "covered", from: position, to: position });
+	}
+
+	// Reports that the stretch is accounted for up to `to`: at once, or once
+	// enough is.
+	private cover(to: number, now: boolean): void {
+		const stretch = this.stretch;
+		if (stretch === null || this.finishing > 0) return;
+		const covered = Math.min(to, stretch.next);
+		if (covered <= stretch.covered) return;
+		if (!now && covered - stretch.covered < reporting) return;
+		stretch.covered = covered;
+		this.send({ type: "covered", from: stretch.from, to: covered });
 	}
 
 	private schedulePartial(): void {
@@ -235,9 +329,16 @@ export class Engine {
 		this.send({ type: "speaking" });
 	}
 
-	private async userEnded(samples: Float32Array, epoch: number): Promise<void> {
-		if (epoch !== this.epoch) return;
-		await this.turnEnded(samples);
+	// Whether the turn was told, so that listening goes on.
+	private async userEnded(
+		samples: Float32Array,
+		epoch: number,
+	): Promise<boolean> {
+		if (epoch !== this.epoch) return true;
+		if (await this.turnEnded(samples)) return true;
+		// Its audio goes back to the client, as audio that reached no stretch.
+		this.restart(this.stretch?.next ?? null);
+		return false;
 	}
 
 	// Ends the turn in progress before the listener does, with what was heard
@@ -245,10 +346,21 @@ export class Engine {
 	private async finish(): Promise<void> {
 		if (!this.speaking) return;
 		this.epoch += 1;
-		await this.turnEnded(this.audio.view().slice());
+		const to = this.stretch?.next ?? 0;
+		this.finishing += 1;
+		let told: boolean;
+		try {
+			told = await this.turnEnded(this.audio.view().slice());
+		} finally {
+			this.finishing -= 1;
+		}
+		if (told) this.cover(to, true);
+		else this.restart(this.stretch?.next ?? null);
 	}
 
-	private async turnEnded(samples: Float32Array): Promise<void> {
+	// Transcribes the turn and tells it. Returns whether it did: not when
+	// transcription failed.
+	private async turnEnded(samples: Float32Array): Promise<boolean> {
 		this.speaking = false;
 		this.turns += 1;
 		this.audio.clear();
@@ -258,7 +370,7 @@ export class Engine {
 		if (samples.length === 0) {
 			this.speaker.resume();
 			this.send({ type: "listening" });
-			return;
+			return true;
 		}
 		const began = this.trace.now;
 		let text: string;
@@ -266,13 +378,16 @@ export class Engine {
 			text = await this.models.asr.transcribe(samples);
 		} catch (error) {
 			log(`transcription failed: ${error}`);
-			text = "";
+			this.trace.event("transcript.failed", { error: String(error) });
+			this.speaker.resume();
+			this.send({ type: "listening" });
+			return false;
 		}
 		this.trace.event("transcript", { text, took: this.trace.now - began });
 		if (text === "") {
 			this.speaker.resume();
 			this.send({ type: "listening" });
-			return;
+			return true;
 		}
 		const { heard, cut } = this.speaker.stop();
 		if (this.current !== null && (cut || this.messages.has(this.current))) {
@@ -280,6 +395,7 @@ export class Engine {
 		}
 		this.dropMessages();
 		this.send({ type: "turn", text });
+		return true;
 	}
 
 	// Cuts every message being spoken, so that none of its further text is.

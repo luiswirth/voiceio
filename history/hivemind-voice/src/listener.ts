@@ -114,6 +114,12 @@ export class Listener {
 		return events;
 	}
 
+	// Where the earliest audio it may still put into a turn starts: what came
+	// before is in the turns it ended, or silence.
+	get kept(): number {
+		return this.offset;
+	}
+
 	private get now(): number {
 		return this.offset + this.recent.length;
 	}

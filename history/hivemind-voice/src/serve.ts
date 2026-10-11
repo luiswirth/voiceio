@@ -21,8 +21,9 @@ export type FromServer =
 // From the parent.
 export type ToServer =
 	| ToEngine
-	// The microphone's samples at `listenRate`.
-	| { type: "hear"; samples: Float32Array }
+	// The microphone's samples at `listenRate`, and the position of the
+	// first, as `Engine.hear` takes it.
+	| { type: "hear"; samples: Float32Array; at?: number }
 	// The speaker's report: how many samples it played since the stop it
 	// counts as `stops`.
 	| { type: "played"; stops: number; samples: number };
@@ -108,7 +109,7 @@ async function serve(): Promise<void> {
 	process.on("message", (message: ToServer) => {
 		switch (message.type) {
 			case "hear":
-				void engine.hear(message.samples);
+				void engine.hear(message.samples, message.at);
 				return;
 			case "played":
 				player.report(message.stops, message.samples);

@@ -78,15 +78,22 @@ const voices = [
 ];
 export const defaultVoice = "af_heart";
 
-// Transcribes a turn.
+// Transcribes a turn, one at a time.
 export class Recognizer {
 	private readonly recognizer: SherpaRecognizer;
+	private queue: Promise<unknown> = Promise.resolve();
 
 	constructor(recognizer: SherpaRecognizer) {
 		this.recognizer = recognizer;
 	}
 
-	async transcribe(samples: Float32Array): Promise<string> {
+	transcribe(samples: Float32Array): Promise<string> {
+		const text = this.queue.then(() => this.decode(samples));
+		this.queue = text.catch(() => {});
+		return text;
+	}
+
+	private async decode(samples: Float32Array): Promise<string> {
 		const stream = this.recognizer.createStream();
 		stream.acceptWaveform({ sampleRate: listenRate, samples });
 		const result = await this.recognizer.decodeAsync(stream);
@@ -135,10 +142,7 @@ export async function loadModels(
 		fetchModel(sources.tts, cache),
 		fetchModel(sources.turn, cache),
 	]);
-	const vadPath = await fetchFile(
-		silero,
-		path.join(cache, "silero-vad-v6.2.1", "silero_vad.onnx"),
-	);
+	const vadPath = await fetchFile(silero, sileroPath(cache));
 	const threads = Math.max(1, Math.min(8, os.availableParallelism() / 2));
 	const recognizer: SherpaRecognizer =
 		await sherpa.OfflineRecognizer.createAsync({
@@ -181,6 +185,28 @@ export async function loadModels(
 	return models;
 }
 
+// Whether the models are in `cache` already, so that loading them fetches
+// nothing.
+export function modelsFetched(cache = defaultCache()): boolean {
+	return (
+		Object.values(sources).every((source) =>
+			fs.existsSync(path.join(modelDirectory(source, cache), ".complete")),
+		) && fs.existsSync(sileroPath(cache))
+	);
+}
+
+function sileroPath(cache: string): string {
+	return path.join(cache, "silero-vad-v6.2.1", "silero_vad.onnx");
+}
+
+function modelDirectory(source: Source, cache: string): string {
+	return path.join(
+		cache,
+		source.repository.replace("/", "--"),
+		source.revision,
+	);
+}
+
 function defaultCache(): string {
 	return path.join(
 		process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"),
@@ -192,11 +218,7 @@ function defaultCache(): string {
 // Returns their directory.
 async function fetchModel(source: Source, cache: string): Promise<string> {
 	const revision = source.revision;
-	const directory = path.join(
-		cache,
-		source.repository.replace("/", "--"),
-		revision,
-	);
+	const directory = modelDirectory(source, cache);
 	const done = path.join(directory, ".complete");
 	if (fs.existsSync(done)) return directory;
 	const response = await fetch(
