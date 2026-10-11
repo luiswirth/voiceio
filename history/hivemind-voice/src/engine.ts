@@ -50,8 +50,9 @@ export type ToEngine =
 	// Ends the turn in progress now, as if the user had paused: a `turn` or `listening` follows.
 	| { type: "finish" }
 	// Starts or stops listening to the microphone, stopped at first.
-	// Stopping finishes the turn in progress.
-	| { type: "listen"; on: boolean }
+	// Stopping finishes the turn in progress. Why, if given, goes to the
+	// trace.
+	| { type: "listen"; on: boolean; why?: string }
 	// Transcribes audio apart from listening, as the client recovers what
 	// listening missed: a `transcript` with the id answers.
 	| { type: "transcribe"; id: string; samples: Float32Array };
@@ -233,6 +234,7 @@ export class Engine {
 				return;
 			}
 			case "listen": {
+				this.trace.event("listen", { on: request.on, why: request.why });
 				if (request.on !== this.listening) {
 					this.listening = request.on;
 					if (!request.on) {
