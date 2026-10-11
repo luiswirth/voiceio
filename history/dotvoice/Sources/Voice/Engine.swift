@@ -41,8 +41,11 @@ struct Models {
 ///   sentence by sentence. The id is the client's.
 /// - `{"type":"end","message":id}` completes a message.
 /// - `{"type":"stop"}` drops everything not yet played.
+/// - `{"type":"finish"}` ends the turn in progress now, as if the user had
+///   paused: a `turn` or `listening` follows.
+/// - `{"type":"drop"}` drops the turn in progress: `listening` follows.
 /// - `{"type":"listen","on":…}` opens or closes the microphone, closed at first.
-///   Closing drops the turn in progress, and what was queued to play.
+///   Closing finishes the turn in progress, and drops what was queued to play.
 public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trace: Trace)
   async throws
 {
@@ -64,6 +67,7 @@ public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trac
         // Not listening, the microphone's input is dropped; listening again
         // starts from a fresh listener, with no turn left open.
         guard let epoch = await engine.hear(samples) else { continue }
+        // A turn ended early starts a fresh listener too.
         if epoch != heard {
           heard = epoch
           listener = await Listener(
@@ -71,8 +75,8 @@ public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trac
         }
         for event in try await listener.feed(samples) {
           switch event {
-          case .started: await engine.userStarted()
-          case .ended(let utterance): await engine.userEnded(utterance)
+          case .started: await engine.userStarted(epoch: heard)
+          case .ended(let utterance): await engine.userEnded(utterance, epoch: heard)
           }
         }
       }
@@ -136,19 +140,18 @@ actor Engine {
         return
       }
       listening = on
+      if !on {
+        await endEarly(keep: true)
+        audio = []
+      }
       // The engine restarted under the speaker, losing what was queued.
       _ = await speaker.stop()
       cut.formUnion(messages.keys)
       messages = [:]
-      guard !on else { return }
-      epoch += 1
-      turns += 1
-      audio = []
-      if speaking {
-        speaking = false
-        await speaker.resume()
-        send(["type": "listening"])
-      }
+    case "finish":
+      await endEarly(keep: true)
+    case "drop":
+      await endEarly(keep: false)
     case "stop":
       _ = await speaker.stop()
       cut.formUnion(messages.keys)
@@ -173,7 +176,8 @@ actor Engine {
   private static let shortest = VadManager.sampleRate
 
   private var listening = false
-  /// Bumped each time listening stops.
+  /// Bumped each time a turn is ended early, so that the listener starts
+  /// afresh and its events of before are dropped.
   private var epoch = 0
 
   /// Takes the microphone's input, ahead of the listener's events for it.
@@ -210,14 +214,28 @@ actor Engine {
     send(["type": "partial", "text": .string(text)])
   }
 
-  func userStarted() async {
+  func userStarted(epoch: Int) async {
+    guard epoch == self.epoch else { return }
     speaking = true
     transcribed = 0
     await speaker.pause()
     send(["type": "speaking"])
   }
 
-  func userEnded(_ samples: [Float]) async {
+  func userEnded(_ samples: [Float], epoch: Int) async {
+    guard epoch == self.epoch else { return }
+    await turnEnded(samples)
+  }
+
+  /// Ends the turn in progress before the listener does, with what was heard
+  /// of it so far, or with nothing.
+  private func endEarly(keep: Bool) async {
+    guard speaking else { return }
+    epoch += 1
+    await turnEnded(keep ? audio : [])
+  }
+
+  private func turnEnded(_ samples: [Float]) async {
     speaking = false
     turns += 1
     audio = []
