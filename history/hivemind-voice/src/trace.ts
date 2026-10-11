@@ -11,15 +11,18 @@ export type TraceEvent = { time: number; name: string; fields: Fields };
 export class Trace {
 	private readonly start = performance.now();
 	private readonly clock: (() => number) | null;
-	private readonly file: number | null;
+	private readonly files: number[];
 	private readonly observers: ((event: TraceEvent) => void)[] = [];
 
-	// A trace written to `path`, or kept nowhere if null. Its time is
+	// A trace written to each of `paths`, or kept nowhere if none. Its time is
 	// `clock`'s, if given, such as the position in audio fed faster than
 	// real time.
-	constructor(path: string | null = null, clock: (() => number) | null = null) {
+	constructor(
+		paths: string | null | string[] = null,
+		clock: (() => number) | null = null,
+	) {
 		this.clock = clock;
-		this.file = path === null ? null : fs.openSync(path, "w");
+		this.files = [paths ?? []].flat().map((path) => fs.openSync(path, "w"));
 	}
 
 	// Seconds since the trace started.
@@ -33,7 +36,7 @@ export class Trace {
 
 	// Records an event at a time of its own, such as one known in advance.
 	record(name: string, time: number, fields: Fields = {}): void {
-		if (this.file !== null) {
+		if (this.files.length > 0) {
 			const sorted = Object.fromEntries(
 				Object.entries(fields)
 					.filter(([, value]) => value !== undefined)
@@ -41,7 +44,7 @@ export class Trace {
 			);
 			const rest = JSON.stringify(sorted);
 			const line = `{"t":${time.toFixed(4)},"event":${JSON.stringify(name)}${rest === "{}" ? "}" : `,${rest.slice(1)}`}\n`;
-			fs.writeSync(this.file, line);
+			for (const file of this.files) fs.writeSync(file, line);
 		}
 		for (const observer of this.observers) observer({ time, name, fields });
 	}
@@ -51,7 +54,7 @@ export class Trace {
 	}
 
 	close(): void {
-		if (this.file !== null) fs.closeSync(this.file);
+		for (const file of this.files) fs.closeSync(file);
 	}
 }
 

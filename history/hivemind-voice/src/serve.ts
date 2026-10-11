@@ -3,11 +3,17 @@
 // advanced serialization, so that audio passes as typed arrays. Run it with
 // `child_process.fork`. It exits when its parent disconnects.
 //
-// usage: serve.ts [--trace <file>]
+// With `--record`, it records real use into a directory of its own under
+// the one given, named by when it started, with a copy of its trace.
+//
+// usage: serve.ts [--trace <file>] [--record <directory>]
+import fs from "node:fs";
+import path from "node:path";
 import { parseArgs } from "node:util";
 import type { Player } from "./audio.ts";
 import { Engine, type FromEngine, type ToEngine } from "./engine.ts";
 import { loadModels } from "./models.ts";
+import { Recorder } from "./recorder.ts";
 import { log, Trace } from "./trace.ts";
 
 // To the parent.
@@ -95,26 +101,46 @@ export class RemotePlayer implements Player {
 if (import.meta.main) await serve();
 
 async function serve(): Promise<void> {
-	const { values } = parseArgs({ options: { trace: { type: "string" } } });
+	const { values } = parseArgs({
+		options: { trace: { type: "string" }, record: { type: "string" } },
+	});
 	if (process.send === undefined)
 		throw new Error("serve.ts runs under a parent, through fork");
 	const send = (message: FromServer) => process.send?.(message);
-	process.on("disconnect", () => process.exit(0));
+	const recording =
+		values.record === undefined
+			? null
+			: path.join(values.record, new Date().toISOString().replace(/:/g, "-"));
 	const models = await loadModels();
-	const trace = new Trace(values.trace ?? null);
-	const player = new RemotePlayer((command) =>
-		send({ type: "player", command }),
-	);
+	if (recording !== null) fs.mkdirSync(recording, { recursive: true });
+	const trace = new Trace([
+		...(values.trace === undefined ? [] : [values.trace]),
+		...(recording === null ? [] : [path.join(recording, "trace.jsonl")]),
+	]);
+	const recorder = recording === null ? null : new Recorder(recording, trace);
+	const exit = () => {
+		recorder?.close();
+		process.exit(0);
+	};
+	process.on("disconnect", exit);
+	process.on("SIGTERM", exit);
+	const player = new RemotePlayer((command) => {
+		if (command.type === "play") recorder?.played(command.samples);
+		send({ type: "player", command });
+	});
 	const engine = new Engine(models, player, send, trace);
 	process.on("message", (message: ToServer) => {
 		switch (message.type) {
 			case "hear":
+				recorder?.heard(message.samples, message.at);
 				void engine.hear(message.samples, message.at);
 				return;
 			case "played":
 				player.report(message.stops, message.samples);
 				return;
 			default:
+				if (message.type === "listen" && !message.on) recorder?.stopped();
+				if (message.type === "transcribe") recorder?.recovered(message.samples);
 				void engine.receive(message);
 		}
 	});
