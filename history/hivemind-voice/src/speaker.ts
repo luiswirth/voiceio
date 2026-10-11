@@ -80,6 +80,11 @@ export class Speaker {
 		}
 	}
 
+	// Whether something handed to the player is not played yet.
+	get playing(): boolean {
+		return this.queue.length > 0;
+	}
+
 	// Returns once everything handed to the speaker has been played.
 	async drain(): Promise<void> {
 		await this.synthesis;

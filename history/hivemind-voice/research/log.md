@@ -172,3 +172,20 @@ Sending it speaks in the user's name when the engine is right.
 Change: the engine drops neither.
 A faint turn, or one of hesitations alone, comes with its doubt (`doubt: "faint" | "hesitation"` on `turn`, `turn.doubted` in the trace), and the voice carries on.
 The client puts it in the box unsent, for the user to send, edit or clear.
+
+## 2026-10-11: Faint sound starts no turn while the voice plays
+
+In real use, "I", "Wait." and "I don't know" were heard while the agent spoke, and the user had said none of it.
+Their loudest 100 ms reached -49, -42 and -57 dBFS: echo left over after the browser's echo cancellation.
+Six more onsets of the same kind were taken back, each pausing the voice for a moment.
+Doubted as faint, they went into the box unsent, and the user's next turn went out with them.
+
+Every turn the user spoke in the three recordings reaches -12 to -13 dBFS, and -35 dBFS within 0.25 s of its start.
+
+Change: while the speaker plays, a turn is told, and the voice paused, only once its audio reaches -35 dBFS; one that never does is no turn (`turn.faint` in the trace).
+The threshold of doubt moves from -40 to -35 dBFS with it.
+`research/replay.ts --playing` replays a recording as if the speaker played throughout:
+- 2026-10-11T21-57: 8 → 5 turns, the three phantoms gone, every spoken turn the same; 4 onsets taken back no longer pause the voice.
+- 2026-10-11T21-09: 5 → 4 turns, the phantom "Okay." gone.
+
+Pausing the voice for the user now waits for the first 100 ms at -35 dBFS, at most 0.25 s later in these recordings.

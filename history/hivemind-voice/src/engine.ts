@@ -64,12 +64,14 @@ const interval = (listenRate * 7) / 10;
 const shortest = listenRate;
 // The least audio a piece of a turn holds before a pause ends it.
 const piece = 4 * listenRate;
-// The level, in dBFS, that the loudest 100 ms of a turn must reach for the
-// engine not to doubt it: fainter sound may be the speaker's echo left over
+// The level, in dBFS, that the loudest 100 ms of a turn must reach to be
+// the user's for sure: fainter sound may be the speaker's echo left over
 // after echo cancellation, or a distant voice, whatever the recognizer
-// makes of it. The user's own speech reaches about -13 dBFS,
-// with the gain control a browser applies to the microphone.
-const faintest = -40;
+// makes of it. While the speaker plays, fainter sound starts no turn; else
+// the turn is doubted. In real use, the user's turns reach about -13 dBFS,
+// with the gain control a browser applies to the microphone, and -35
+// within 0.25 s; echo stayed under -42.
+const faintest = -35;
 // How much covered audio is reported at once, at least, between turns.
 const reporting = listenRate;
 
@@ -116,6 +118,9 @@ export class Engine {
 	// What the microphone heard just before the turn in progress, or of it.
 	private readonly audio = new Samples();
 	private speaking = false;
+	// Whether the turn in progress was told to the client, the voice paused
+	// for it: at once, unless the speaker plays, then once it is loud enough.
+	private announced = false;
 	// How much of the turn's audio the last partial transcript covered.
 	private transcribed = 0;
 	private partial: Promise<void> | null = null;
@@ -201,6 +206,7 @@ export class Engine {
 			else if (event.kind === "paused") this.paused(event, epoch);
 			else if (!(await this.userEnded(event.turn, epoch))) return;
 		}
+		if (epoch === this.epoch) this.heardLoud(samples.length);
 		if (epoch === this.epoch && !this.speaking)
 			this.cover(this.base + this.listener.kept, false);
 	}
@@ -299,7 +305,7 @@ export class Engine {
 		if (this.speaking) {
 			this.speaking = false;
 			this.turns += 1;
-			this.speaker.resume();
+			if (this.announced) this.speaker.resume();
 			this.send({ type: "listening" });
 		}
 		this.epoch += 1;
@@ -357,15 +363,28 @@ export class Engine {
 		} catch {
 			return;
 		}
-		if (text === "" || turn !== this.turns) return;
+		if (text === "" || turn !== this.turns || !this.announced) return;
 		this.send({ type: "partial", text });
 	}
 
 	private async userStarted(epoch: number): Promise<void> {
 		if (epoch !== this.epoch) return;
 		this.speaking = true;
+		this.announced = false;
 		this.transcribed = 0;
 		this.pieces = noPieces();
+		if (!this.speaker.playing) this.announce();
+	}
+
+	// Tells the turn in progress, once the latest audio is loud enough.
+	private heardLoud(samples: number): void {
+		if (!this.speaking || this.announced) return;
+		const from = Math.max(0, this.audio.length - samples - listenRate / 10);
+		if (loudest(this.audio.view(from)) >= faintest) this.announce();
+	}
+
+	private announce(): void {
+		this.announced = true;
 		this.speaker.pause();
 		this.send({ type: "speaking" });
 	}
@@ -455,6 +474,14 @@ export class Engine {
 		this.pieces = noPieces();
 		// The recognizer takes one transcription at a time.
 		await this.partial;
+		// A turn too faint to be told, heard while the speaker played.
+		if (!this.announced) {
+			this.trace.event("turn.faint", {
+				level: rest === null ? null : loudest(rest.samples),
+			});
+			this.send({ type: "listening" });
+			return true;
+		}
 		// A pause taken back, when the listener heard speech too early.
 		if (rest === null) {
 			this.speaker.resume();

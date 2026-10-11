@@ -112,6 +112,37 @@ test("a faint turn is told as doubted", { skip }, async () => {
 	assert.equal(turn.doubt, "faint");
 });
 
+test("while the speaker plays, a faint turn is none, and a loud one is told", {
+	skip,
+}, async () => {
+	if (models === null) throw new Error("no models");
+	const sent: FromEngine[] = [];
+	// A speaker that never finishes a line.
+	let started = () => {};
+	const playing: Player = { ...player, play: () => started() };
+	const engine = new Engine(models, playing, (message) => sent.push(message));
+	await engine.receive({ type: "listen", on: true });
+	const play = new Promise<void>((resolve) => {
+		started = resolve;
+	});
+	await engine.receive({ type: "say", message: "1", text: "Go on." });
+	await engine.receive({ type: "end", message: "1" });
+	await play;
+	const said = await speech("Okay.");
+	const faint = said.map((sample) => sample * 0.02);
+	const at = await hear(engine, concat([silence(1), faint, silence(4)]), 0);
+	assert.equal(
+		sent.some(({ type }) => type === "speaking" || type === "turn"),
+		false,
+	);
+	await hear(engine, concat([said, silence(4)]), at);
+	assert.ok(sent.some(({ type }) => type === "speaking"));
+	assert.deepEqual(
+		sent.find(({ type }) => type === "turn"),
+		{ type: "turn", text: "Okay." },
+	);
+});
+
 test("transcribe answers apart from listening", { skip }, async () => {
 	const { engine, sent } = await listening();
 	await engine.receive({
