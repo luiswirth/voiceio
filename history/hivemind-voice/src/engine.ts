@@ -58,6 +58,12 @@ const interval = (listenRate * 7) / 10;
 const shortest = listenRate;
 // The least audio a piece of a turn holds before a pause ends it.
 const piece = 4 * listenRate;
+// The level, in dBFS, that the loudest 100 ms of a turn must reach for it
+// to be the user's: fainter sound, such as the speaker's echo left over
+// after echo cancellation, or a distant voice, is no turn, whatever the
+// recognizer makes of it. The user's own speech reaches about -13 dBFS,
+// with the gain control a browser applies to the microphone.
+const faintest = -40;
 // How much covered audio is reported at once, at least, between turns.
 const reporting = listenRate;
 
@@ -448,6 +454,16 @@ export class Engine {
 			this.send({ type: "listening" });
 			return true;
 		}
+		// A short turn, with no pieces, is heard only if loud enough.
+		if (rest.context === 0) {
+			const level = loudest(rest.samples);
+			if (level < faintest) {
+				this.trace.event("turn.faint", { level });
+				this.speaker.resume();
+				this.send({ type: "listening" });
+				return true;
+			}
+		}
 		const began = this.trace.now;
 		let text: string;
 		try {
@@ -499,4 +515,17 @@ export function hesitation(text: string): boolean {
 		words.length > 0 &&
 		words.every((word) => /^(h+m+|u+h*m*|e+r+m*|a+h+)$/.test(word))
 	);
+}
+
+// The level of the loudest 100 ms of audio, in dBFS, in steps of 50 ms.
+export function loudest(samples: Float32Array): number {
+	const window = listenRate / 10;
+	let most = 0;
+	for (let from = 0; from < samples.length; from += window / 2) {
+		const to = Math.min(samples.length, from + window);
+		let sum = 0;
+		for (let i = from; i < to; i++) sum += (samples[i] ?? 0) ** 2;
+		most = Math.max(most, sum / window);
+	}
+	return 10 * Math.log10(most || 1e-12);
 }

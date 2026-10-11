@@ -151,3 +151,15 @@ so a piece that goes on a sentence starts lowercase, and the full stop that ende
 - Transcript: the same words. Two pieces still start with a capital after a comma ("client, An agent"), where the context ends in a pause.
 
 Without the context, the turn arrived after 3.43 s, with stray capitals and full stops at four of the joins.
+
+## 2026-10-11: A faint sound is no turn
+
+In real use, "Okay." went to the agent as the user's message while the agent spoke, and the user had said nothing.
+In the recording, its loudest 100 ms reach -54 dBFS, against -12 to -13 dBFS for every turn the user spoke, a real "Sounds good." included.
+Voice activity fired on it, and Parakeet heard a word in it, with a mean token log-probability of -0.47 against -0.04 to -0.16 for the real turns.
+Most likely the speaker's echo left over after the browser's echo cancellation.
+
+Change: a turn without pieces whose loudest 100 ms stay under -40 dBFS is no turn (`turn.faint` in the trace).
+Replaying the recording (`research/replay.ts`): the phantom is gone, the four real turns are unchanged.
+
+Also: a turn of hesitations alone ("Hmm.", "Uh, um") is no turn, after a "Hmm." said while thinking went to the agent.
