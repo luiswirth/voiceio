@@ -37,7 +37,8 @@ struct Models {
 /// - `{"type":"listening"}` for a turn that does not; the voice resumes.
 /// - `{"type":"mic","on":…}` answers each `listen`, once it took effect: whether
 ///   the microphone is open, which differs from what was asked if switching
-///   failed. Closing answers after the turn it finished.
+///   failed, with the reason as `error`. Closing answers after the turn it
+///   finished.
 ///
 /// From the client:
 /// - `{"type":"say","message":id,"text":…}` appends text to a message, spoken
@@ -137,11 +138,17 @@ actor Engine {
       }
     case "listen":
       guard let on = request["on"]?.bool else { return }
-      defer { send(["type": "mic", "on": .bool(listening)]) }
+      var failure: String?
+      defer {
+        var answer: [String: JSON] = ["type": "mic", "on": .bool(listening)]
+        if let failure { answer["error"] = .string(failure) }
+        send(answer)
+      }
       guard on != listening else { return }
       do {
         try device.microphone(on: on)
       } catch {
+        failure = "\(error)"
         log("cannot switch the microphone: \(error)")
         return
       }

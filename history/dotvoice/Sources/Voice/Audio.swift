@@ -58,11 +58,21 @@ public final class EngineAudio: Audio, @unchecked Sendable {
     guard on != listening else { return }
     // Voice processing can't be switched on an engine that has run (-10875),
     // so a new engine takes over; what was queued to play is lost.
+    do {
+      try replace(listening: on)
+    } catch {
+      // Back as it was, so that the audio runs as `listening` says.
+      try? replace(listening: listening)
+      throw error
+    }
+  }
+
+  private func replace(listening: Bool) throws {
     engine.stop()
     engine.inputNode.removeTap(onBus: 0)
     engine = AVAudioEngine()
     player = AVAudioPlayerNode()
-    try build(listening: on)
+    try build(listening: listening)
   }
 
   private func build(listening: Bool) throws {
