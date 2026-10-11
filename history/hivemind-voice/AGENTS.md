@@ -9,7 +9,7 @@ Hivemind's design, section "Voice" (`project/design.md`), holds the decisions it
   Audio in, transcripts and turn ends out; text in, audio out.
   It touches no audio device: the client owns the microphone and the speaker.
 - It knows nothing of Hivemind:
-  Hivemind uses it as a library, so that it can be researched in isolation, without a session.
+  Hivemind uses it as a library, so that it can be researched in isolation, without a hive.
 - Its models run locally, on the CPU.
 
 ## Research
