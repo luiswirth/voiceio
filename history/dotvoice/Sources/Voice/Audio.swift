@@ -5,6 +5,9 @@ public protocol Audio: AnyObject, Sendable {
   /// Starts the speaker and, if `listening`, the microphone, which it
   /// returns as mono samples at `listenRate`.
   func start(listening: Bool) throws -> AsyncStream<[Float]>
+  /// Opens or closes the microphone after `start`. Closed, it records
+  /// nothing, and the system shows no microphone in use.
+  func microphone(on: Bool) throws
   /// Queues mono samples at `speechRate` behind what is already queued.
   /// `played` runs once they have been heard, or once `stop` discards them.
   func play(_ samples: [Float], played: @escaping @Sendable () -> Void)
@@ -15,6 +18,10 @@ public protocol Audio: AnyObject, Sendable {
   func resume()
   /// Discards everything queued and resets the playhead.
   func stop()
+}
+
+extension Audio {
+  public func microphone(on: Bool) throws {}
 }
 
 /// What the speech synthesizer produces.
@@ -31,28 +38,50 @@ public final class EngineAudio: Audio, @unchecked Sendable {
     commonFormat: .pcmFormatFloat32, sampleRate: Double(listenRate), channels: 1,
     interleaved: false)!
 
-  private let engine = AVAudioEngine()
-  private let player = AVAudioPlayerNode()
+  private var engine = AVAudioEngine()
+  private var player = AVAudioPlayerNode()
 
   public init() {}
 
+  /// The microphone's samples, for as long as the audio runs.
+  private var continuation: AsyncStream<[Float]>.Continuation?
+  private var listening = false
+
   public func start(listening: Bool) throws -> AsyncStream<[Float]> {
+    let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
+    self.continuation = continuation
+    try build(listening: listening)
+    return stream
+  }
+
+  public func microphone(on: Bool) throws {
+    guard on != listening else { return }
+    // Voice processing can't be switched on an engine that has run (-10875),
+    // so a new engine takes over; what was queued to play is lost.
+    engine.stop()
+    engine.inputNode.removeTap(onBus: 0)
+    engine = AVAudioEngine()
+    player = AVAudioPlayerNode()
+    try build(listening: on)
+  }
+
+  private func build(listening: Bool) throws {
     engine.attach(player)
     engine.connect(player, to: engine.mainMixerNode, format: Self.speechFormat)
+    if listening { try open() }
+    try engine.start()
+    player.play()
+    self.listening = listening
+  }
+
+  /// Turns voice processing on and taps the microphone, before the engine starts.
+  private func open() throws {
     // Voice processing comes after the output graph exists: enabled on an
     // engine without one, the output unit fails to initialize (-10875).
-    if listening {
-      try engine.inputNode.setVoiceProcessingEnabled(true)
-      engine.inputNode.voiceProcessingOtherAudioDuckingConfiguration = .init(
-        enableAdvancedDucking: false, duckingLevel: .min)
-    }
-    guard listening else {
-      try engine.start()
-      player.play()
-      return AsyncStream { $0.finish() }
-    }
     let input = engine.inputNode
-
+    try input.setVoiceProcessingEnabled(true)
+    input.voiceProcessingOtherAudioDuckingConfiguration = .init(
+      enableAdvancedDucking: false, duckingLevel: .min)
     let format = input.outputFormat(forBus: 0)
     guard let converter = AVAudioConverter(from: format, to: Self.listenFormat) else {
       throw Agent.Failure(description: "cannot convert microphone format \(format)")
@@ -60,13 +89,10 @@ public final class EngineAudio: Audio, @unchecked Sendable {
     // Voice processing delivers its one processed signal on every channel,
     // without a channel layout, from which a downmix makes silence.
     converter.channelMap = [0]
-    let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
+    let continuation = continuation
     input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
-      continuation.yield(Self.convert(buffer, with: converter))
+      continuation?.yield(Self.convert(buffer, with: converter))
     }
-    try engine.start()
-    player.play()
-    return stream
   }
 
   private static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter)

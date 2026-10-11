@@ -26,7 +26,7 @@ struct Models {
 /// stdout, until stdin ends, when it exits.
 ///
 /// To the client:
-/// - `{"type":"ready"}` once listening.
+/// - `{"type":"ready"}` once the models are loaded; the microphone is closed.
 /// - `{"type":"speaking"}` when the user starts speaking; the voice is paused.
 /// - `{"type":"partial","text":…}` while they speak: the turn so far, each
 ///   replacing the last. The `turn` that follows is final.
@@ -41,17 +41,17 @@ struct Models {
 ///   sentence by sentence. The id is the client's.
 /// - `{"type":"end","message":id}` completes a message.
 /// - `{"type":"stop"}` drops everything not yet played.
-/// - `{"type":"listen","on":…}` starts or stops hearing the user, on at first.
-///   Stopping drops the turn in progress.
+/// - `{"type":"listen","on":…}` opens or closes the microphone, closed at first.
+///   Closing drops the turn in progress, and what was queued to play.
 public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trace: Trace)
   async throws
 {
   AppLogger.minimumLevel = .warning
   let models = try await Models.load(speed: speed)
   let engine = Engine(
-    speaker: Speaker(audio: audio, tts: models.tts, speed: speed, trace: trace),
+    speaker: Speaker(audio: audio, tts: models.tts, speed: speed, trace: trace), device: audio,
     asr: models.asr, trace: trace)
-  let microphone = try audio.start(listening: true)
+  let microphone = try audio.start(listening: false)
   try await withThrowingTaskGroup(of: Void.self) { group in
     group.addTask {
       for try await line in FileHandle.standardInput.bytes.lines { await engine.receive(line) }
@@ -88,6 +88,8 @@ public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trac
 /// to speak come in.
 actor Engine {
   private let speaker: Speaker
+  /// The microphone and the speaker.
+  private let device: any Audio
   private let asr: AsrManager
   private let trace: Trace
   /// The messages being spoken, each cut into sentences as it streams.
@@ -97,7 +99,8 @@ actor Engine {
   /// The message whose text was handed to the speaker last.
   private var current: String?
 
-  init(speaker: Speaker, asr: AsrManager, trace: Trace) {
+  init(speaker: Speaker, device: any Audio, asr: AsrManager, trace: Trace) {
+    self.device = device
     self.speaker = speaker
     self.asr = asr
     self.trace = trace
@@ -126,7 +129,17 @@ actor Engine {
       }
     case "listen":
       guard let on = request["on"]?.bool, on != listening else { return }
+      do {
+        try device.microphone(on: on)
+      } catch {
+        log("cannot switch the microphone: \(error)")
+        return
+      }
       listening = on
+      // The engine restarted under the speaker, losing what was queued.
+      _ = await speaker.stop()
+      cut.formUnion(messages.keys)
+      messages = [:]
       guard !on else { return }
       epoch += 1
       turns += 1
@@ -159,7 +172,7 @@ actor Engine {
   private static let interval = VadManager.sampleRate * 7 / 10
   private static let shortest = VadManager.sampleRate
 
-  private var listening = true
+  private var listening = false
   /// Bumped each time listening stops.
   private var epoch = 0
 
@@ -210,6 +223,12 @@ actor Engine {
     audio = []
     // The recognizer takes one transcription at a time.
     await partial?.value
+    // A pause taken back, when the listener heard speech too early.
+    guard !samples.isEmpty else {
+      await speaker.resume()
+      send(["type": "listening"])
+      return
+    }
     var state = TdtDecoderState.make()
     let began = trace.now
     let text: String
