@@ -41,6 +41,8 @@ struct Models {
 ///   sentence by sentence. The id is the client's.
 /// - `{"type":"end","message":id}` completes a message.
 /// - `{"type":"stop"}` drops everything not yet played.
+/// - `{"type":"listen","on":…}` starts or stops hearing the user, on at first.
+///   Stopping drops the turn in progress.
 public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trace: Trace)
   async throws
 {
@@ -57,8 +59,16 @@ public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trac
     group.addTask {
       var listener = await Listener(
         vad: models.vad, detector: models.detector, patience: patience, trace: trace)
+      var heard = 0
       for await samples in microphone {
-        await engine.hear(samples)
+        // Not listening, the microphone's input is dropped; listening again
+        // starts from a fresh listener, with no turn left open.
+        guard let epoch = await engine.hear(samples) else { continue }
+        if epoch != heard {
+          heard = epoch
+          listener = await Listener(
+            vad: models.vad, detector: models.detector, patience: patience, trace: trace)
+        }
         for event in try await listener.feed(samples) {
           switch event {
           case .started: await engine.userStarted()
@@ -114,6 +124,18 @@ actor Engine {
       for sentence in rest.flush() {
         await speaker.say(sentence)
       }
+    case "listen":
+      guard let on = request["on"]?.bool, on != listening else { return }
+      listening = on
+      guard !on else { return }
+      epoch += 1
+      turns += 1
+      audio = []
+      if speaking {
+        speaking = false
+        await speaker.resume()
+        send(["type": "listening"])
+      }
     case "stop":
       _ = await speaker.stop()
       cut.formUnion(messages.keys)
@@ -137,9 +159,21 @@ actor Engine {
   private static let interval = VadManager.sampleRate * 7 / 10
   private static let shortest = VadManager.sampleRate
 
+  private var listening = true
+  /// Bumped each time listening stops.
+  private var epoch = 0
+
   /// Takes the microphone's input, ahead of the listener's events for it.
-  func hear(_ samples: [Float]) {
+  /// Returns nil while not listening, or else which stretch of listening it
+  /// belongs to.
+  func hear(_ samples: [Float]) -> Int? {
+    guard listening else { return nil }
+    defer { schedulePartial() }
     audio += samples
+    return epoch
+  }
+
+  private func schedulePartial() {
     guard speaking else {
       audio = Array(audio.suffix(Self.preroll))
       return
