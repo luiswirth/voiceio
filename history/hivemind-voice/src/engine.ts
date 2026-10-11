@@ -1,0 +1,290 @@
+import { listenRate, type Player, Samples } from "./audio.ts";
+import {
+	patience as defaultPatience,
+	Listener,
+	type Patience,
+} from "./listener.ts";
+import type { Models } from "./models.ts";
+import { Sentences } from "./sentences.ts";
+import { Speaker } from "./speaker.ts";
+import { log, Trace } from "./trace.ts";
+
+// To the client.
+export type FromEngine =
+	// The user started speaking; the voice is paused.
+	| { type: "speaking" }
+	// While they speak: the turn so far, each replacing the last. The `turn` that follows is final.
+	| { type: "partial"; text: string }
+	// Before a turn that cut a message: what of it was played.
+	| { type: "heard"; message: string; text: string }
+	// A turn that transcribes to words; everything not yet played is dropped.
+	| { type: "turn"; text: string }
+	// A turn that does not; the voice resumes.
+	| { type: "listening" }
+	// Answers each `listen`, once it took effect: whether the engine listens.
+	// Closing answers after the turn it finished.
+	| { type: "mic"; on: boolean };
+
+// From the client.
+export type ToEngine =
+	// Appends text to a message, spoken sentence by sentence. The id is the client's.
+	| { type: "say"; message: string; text: string }
+	// Completes a message.
+	| { type: "end"; message: string }
+	// Drops everything not yet played.
+	| { type: "stop" }
+	// Ends the turn in progress now, as if the user had paused: a `turn` or `listening` follows.
+	| { type: "finish" }
+	// Starts or stops listening to the microphone, stopped at first.
+	// Stopping finishes the turn in progress.
+	| { type: "listen"; on: boolean };
+
+// Audio kept before a turn starts, since speech starts before the VAD marks it.
+const preroll = listenRate / 2;
+// New audio between partial transcripts, and the least a turn needs for one.
+const interval = (listenRate * 7) / 10;
+const shortest = listenRate;
+
+// The voice's side of the floor, for a client that holds the conversation
+// itself: the user's turns go out, the messages to speak come in. The
+// client owns the microphone, whose samples it hands to `hear`, and the
+// speaker, given as `player`.
+export class Engine {
+	private readonly models: Models;
+	private readonly speaker: Speaker;
+	private readonly send: (message: FromEngine) => void;
+	private readonly trace: Trace;
+	private readonly patience: Patience;
+	// The messages being spoken, each cut into sentences as it streams.
+	private messages = new Map<string, Sentences>();
+	// Messages the user cut in on, whose further text is not spoken.
+	private readonly cut = new Set<string>();
+	// The message whose text was handed to the speaker last.
+	private current: string | null = null;
+	// What the microphone heard just before the turn in progress, or of it.
+	private readonly audio = new Samples();
+	private speaking = false;
+	// How much of the turn's audio the last partial transcript covered.
+	private transcribed = 0;
+	private partial: Promise<void> | null = null;
+	// Bumped as each turn ends, so that a late partial is dropped.
+	private turns = 0;
+	private listening = false;
+	// Bumped each time a turn is ended early and each time listening stops,
+	// so that the listener starts afresh and its events of before are dropped.
+	private epoch = 0;
+	// The microphone's input and the client's requests, each handled in order.
+	private microphone: Promise<void> = Promise.resolve();
+	private requests: Promise<void> = Promise.resolve();
+	private listener: Listener;
+	private heardEpoch = 0;
+
+	constructor(
+		models: Models,
+		player: Player,
+		send: (message: FromEngine) => void,
+		trace = new Trace(),
+		patience = defaultPatience,
+	) {
+		this.models = models;
+		this.speaker = new Speaker(player, models.tts, trace);
+		this.send = (message) => {
+			trace.event("engine.sent", message);
+			send(message);
+		};
+		this.trace = trace;
+		this.patience = patience;
+		this.listener = this.newListener();
+	}
+
+	// Takes the client's request, in order with the ones before it.
+	receive(request: ToEngine): Promise<void> {
+		this.requests = this.requests
+			.then(() => this.handle(request))
+			.catch((error) => log(`request failed: ${error}`));
+		return this.requests;
+	}
+
+	// Takes the microphone's samples at `listenRate`, in order.
+	hear(samples: Float32Array): Promise<void> {
+		this.microphone = this.microphone
+			.then(() => this.listen(samples))
+			.catch((error) => log(`listening failed: ${error}`));
+		return this.microphone;
+	}
+
+	private newListener(): Listener {
+		return new Listener(
+			this.models.vad,
+			this.models.detector,
+			this.patience,
+			this.trace,
+		);
+	}
+
+	private async listen(samples: Float32Array): Promise<void> {
+		// Not listening, the microphone's input is dropped; listening again
+		// starts from a fresh listener, with no turn left open.
+		const epoch = this.accept(samples);
+		if (epoch === null) return;
+		// A turn ended early starts a fresh listener too.
+		if (epoch !== this.heardEpoch) {
+			this.heardEpoch = epoch;
+			this.listener = this.newListener();
+		}
+		for (const event of await this.listener.feed(samples)) {
+			if (event.kind === "started") await this.userStarted(epoch);
+			else await this.userEnded(event.turn, epoch);
+		}
+	}
+
+	private async handle(request: ToEngine): Promise<void> {
+		this.trace.event("engine.received", { request });
+		switch (request.type) {
+			case "say": {
+				if (this.cut.has(request.message)) return;
+				this.current = request.message;
+				let sentences = this.messages.get(request.message);
+				if (!sentences) {
+					sentences = new Sentences();
+					this.messages.set(request.message, sentences);
+				}
+				for (const sentence of sentences.add(request.text))
+					this.speaker.say(sentence);
+				return;
+			}
+			case "end": {
+				if (this.cut.delete(request.message)) return;
+				this.current = request.message;
+				const rest = this.messages.get(request.message) ?? new Sentences();
+				this.messages.delete(request.message);
+				for (const sentence of rest.flush()) this.speaker.say(sentence);
+				return;
+			}
+			case "listen": {
+				if (request.on !== this.listening) {
+					this.listening = request.on;
+					if (!request.on) {
+						await this.finish();
+						// Listening again starts from a fresh listener, with no turn left open.
+						this.epoch += 1;
+						this.audio.clear();
+					}
+				}
+				this.send({ type: "mic", on: this.listening });
+				return;
+			}
+			case "finish":
+				await this.finish();
+				return;
+			case "stop":
+				this.speaker.stop();
+				this.dropMessages();
+				return;
+		}
+	}
+
+	// Takes the microphone's input, ahead of the listener's events for it.
+	// Returns null while not listening, or else which stretch of listening it
+	// belongs to.
+	private accept(samples: Float32Array): number | null {
+		if (!this.listening) return null;
+		this.audio.push(samples);
+		this.schedulePartial();
+		return this.epoch;
+	}
+
+	private schedulePartial(): void {
+		if (!this.speaking) {
+			this.audio.keep(Math.min(this.audio.length, preroll));
+			return;
+		}
+		if (
+			this.partial ||
+			this.audio.length < shortest ||
+			this.audio.length - this.transcribed < interval
+		)
+			return;
+		this.transcribed = this.audio.length;
+		const samples = this.audio.view().slice();
+		const turn = this.turns;
+		this.partial = this.transcribePartially(samples, turn).finally(() => {
+			this.partial = null;
+		});
+	}
+
+	private async transcribePartially(
+		samples: Float32Array,
+		turn: number,
+	): Promise<void> {
+		let text: string;
+		try {
+			text = await this.models.asr.transcribe(samples);
+		} catch {
+			return;
+		}
+		if (text === "" || turn !== this.turns) return;
+		this.send({ type: "partial", text });
+	}
+
+	private async userStarted(epoch: number): Promise<void> {
+		if (epoch !== this.epoch) return;
+		this.speaking = true;
+		this.transcribed = 0;
+		this.speaker.pause();
+		this.send({ type: "speaking" });
+	}
+
+	private async userEnded(samples: Float32Array, epoch: number): Promise<void> {
+		if (epoch !== this.epoch) return;
+		await this.turnEnded(samples);
+	}
+
+	// Ends the turn in progress before the listener does, with what was heard
+	// of it so far.
+	private async finish(): Promise<void> {
+		if (!this.speaking) return;
+		this.epoch += 1;
+		await this.turnEnded(this.audio.view().slice());
+	}
+
+	private async turnEnded(samples: Float32Array): Promise<void> {
+		this.speaking = false;
+		this.turns += 1;
+		this.audio.clear();
+		// The recognizer takes one transcription at a time.
+		await this.partial;
+		// A pause taken back, when the listener heard speech too early.
+		if (samples.length === 0) {
+			this.speaker.resume();
+			this.send({ type: "listening" });
+			return;
+		}
+		const began = this.trace.now;
+		let text: string;
+		try {
+			text = await this.models.asr.transcribe(samples);
+		} catch (error) {
+			log(`transcription failed: ${error}`);
+			text = "";
+		}
+		this.trace.event("transcript", { text, took: this.trace.now - began });
+		if (text === "") {
+			this.speaker.resume();
+			this.send({ type: "listening" });
+			return;
+		}
+		const { heard, cut } = this.speaker.stop();
+		if (this.current !== null && (cut || this.messages.has(this.current))) {
+			this.send({ type: "heard", message: this.current, text: heard });
+		}
+		this.dropMessages();
+		this.send({ type: "turn", text });
+	}
+
+	// Cuts every message being spoken, so that none of its further text is.
+	private dropMessages(): void {
+		for (const message of this.messages.keys()) this.cut.add(message);
+		this.messages = new Map();
+	}
+}
