@@ -12,6 +12,8 @@ actor Agent {
   private let output: FileHandle
   private var nextID = 0
   private var pending: [Int: CheckedContinuation<JSON, Error>] = [:]
+  /// Set once the agent has exited, so that no request waits for it.
+  private var exited: Failure?
   private let updatesContinuation: AsyncStream<JSON>.Continuation
   /// Each `session/update`, in order.
   nonisolated let updates: AsyncStream<JSON>
@@ -43,6 +45,7 @@ actor Agent {
       }
     }
     let failure = Failure(description: "agent exited")
+    exited = failure
     for continuation in pending.values { continuation.resume(throwing: failure) }
     pending = [:]
     updatesContinuation.finish()
@@ -50,6 +53,7 @@ actor Agent {
   }
 
   func request(_ method: String, _ params: JSON) async throws -> JSON {
+    if let exited { throw exited }
     nextID += 1
     let id = nextID
     return try await withCheckedThrowingContinuation { continuation in

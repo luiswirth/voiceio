@@ -46,8 +46,16 @@ public func rehearse(
   let stage = Stage(takes: takes, audio: audio, trace: trace)
 
   let conversation = Task { [settings] in try await converse(settings, audio: audio, trace: trace) }
-  let timedOut = await stage.perform(
-    tail: scenario.tail ?? settings.patience.wait + 2, timeout: scenario.timeout)
+  let performance = Task {
+    await stage.perform(
+      tail: scenario.tail ?? settings.patience.wait + 2, timeout: scenario.timeout)
+  }
+  // The conversation can end first, such as when the agent fails to start.
+  Task {
+    _ = await conversation.result
+    performance.cancel()
+  }
+  let timedOut = await performance.value
   trace("run.end", ["timedOut": .bool(timedOut)])
   audio.finish()
   try await conversation.value

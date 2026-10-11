@@ -125,13 +125,16 @@ final class Stage: Sendable {
 
   /// Plays the steps in order, then waits until the conversation has been
   /// quiet for `tail`, or until `timeout` has passed since the audio started.
-  /// Returns whether the run ended by timing out.
+  /// Returns whether the run ended by timing out. Cancelled, it stops.
   func perform(tail: Double, timeout: Double) async -> Bool {
-    while audio.origin == nil { try? await Task.sleep(for: .milliseconds(10)) }
+    while audio.origin == nil {
+      if Task.isCancelled { return false }
+      try? await Task.sleep(for: .milliseconds(10))
+    }
     let origin = audio.origin!
     var last = origin
     var next = 0
-    while true {
+    while !Task.isCancelled {
       try? await Task.sleep(for: .milliseconds(10))
       let now = trace.now
       if now - origin > timeout { return true }
@@ -146,6 +149,7 @@ final class Stage: Sendable {
         return false
       }
     }
+    return false
   }
 
   private func play(_ take: Take, at time: Double) -> Double {
