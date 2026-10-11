@@ -8,12 +8,14 @@ export interface Player {
 	// Queues mono samples at `speechRate` behind what is already queued.
 	// `played` runs once they have been heard, or once `stop` discards them.
 	play(samples: Float32Array, played: () => void): void;
-	// The speaker's position in speech samples. It advances while the speaker
-	// runs, also with nothing queued, and stands still while it is paused.
+	// The speaker's position in speech samples. It advances as the speaker
+	// plays, and may advance with nothing queued too, but stands still while
+	// it is paused. A line queued behind nothing starts at the playhead.
 	readonly playhead: number;
 	pause(): void;
 	resume(): void;
-	// Discards everything queued and resets the playhead.
+	// Discards everything queued, resets the playhead, and runs again if
+	// paused.
 	stop(): void;
 }
 
