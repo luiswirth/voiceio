@@ -102,6 +102,16 @@ test("turning the mic off tells the turn in progress and covers it", {
 	});
 });
 
+test("a faint turn is told as doubted", { skip }, async () => {
+	const { engine, sent } = await listening();
+	// About -50 dBFS, where synthesized speech reaches about -17.
+	const said = (await speech("Okay.")).map((sample) => sample * 0.02);
+	await hear(engine, concat([silence(1), said, silence(4)]), 0);
+	const turn = sent.find((message) => message.type === "turn");
+	assert.ok(turn !== undefined, "a turn is told");
+	assert.equal(turn.doubt, "faint");
+});
+
 test("transcribe answers apart from listening", { skip }, async () => {
 	const { engine, sent } = await listening();
 	await engine.receive({

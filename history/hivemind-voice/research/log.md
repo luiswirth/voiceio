@@ -163,3 +163,12 @@ Change: a turn without pieces whose loudest 100 ms stay under -40 dBFS is no tur
 Replaying the recording (`research/replay.ts`): the phantom is gone, the four real turns are unchanged.
 
 Also: a turn of hesitations alone ("Hmm.", "Uh, um") is no turn, after a "Hmm." said while thinking went to the agent.
+
+## 2026-10-11: A doubted turn is a draft
+
+Dropping a turn loses the user's words whenever the engine is wrong about it: a quiet "Okay." said away from the microphone, or a "Hmm." meant as an answer.
+Sending it speaks in the user's name when the engine is right.
+
+Change: the engine drops neither.
+A faint turn, or one of hesitations alone, comes with its doubt (`doubt: "faint" | "hesitation"` on `turn`, `turn.doubted` in the trace), and the voice carries on.
+The client puts it in the box unsent, for the user to send, edit or clear.

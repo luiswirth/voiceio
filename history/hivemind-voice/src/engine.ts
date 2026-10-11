@@ -18,7 +18,9 @@ export type FromEngine =
 	// Before a turn that cut a message: what of it was played.
 	| { type: "heard"; message: string; text: string }
 	// A turn that transcribes to words; everything not yet played is dropped.
-	| { type: "turn"; text: string }
+	// A turn the engine doubts is the user's comes with why, and drops
+	// nothing: too faint to be their voice, or hesitations alone.
+	| { type: "turn"; text: string; doubt?: Doubt }
 	// A turn that does not; the voice resumes.
 	| { type: "listening" }
 	// Answers each `listen`, once it took effect: whether the engine listens.
@@ -33,6 +35,9 @@ export type FromEngine =
 	// Answers `transcribe`, with the text, or why it failed.
 	| { type: "transcript"; id: string; text: string }
 	| { type: "transcript"; id: string; error: string };
+
+// Why the engine doubts a turn.
+export type Doubt = "faint" | "hesitation";
 
 // From the client.
 export type ToEngine =
@@ -58,10 +63,10 @@ const interval = (listenRate * 7) / 10;
 const shortest = listenRate;
 // The least audio a piece of a turn holds before a pause ends it.
 const piece = 4 * listenRate;
-// The level, in dBFS, that the loudest 100 ms of a turn must reach for it
-// to be the user's: fainter sound, such as the speaker's echo left over
-// after echo cancellation, or a distant voice, is no turn, whatever the
-// recognizer makes of it. The user's own speech reaches about -13 dBFS,
+// The level, in dBFS, that the loudest 100 ms of a turn must reach for the
+// engine not to doubt it: fainter sound may be the speaker's echo left over
+// after echo cancellation, or a distant voice, whatever the recognizer
+// makes of it. The user's own speech reaches about -13 dBFS,
 // with the gain control a browser applies to the microphone.
 const faintest = -40;
 // How much covered audio is reported at once, at least, between turns.
@@ -454,16 +459,9 @@ export class Engine {
 			this.send({ type: "listening" });
 			return true;
 		}
-		// A short turn, with no pieces, is heard only if loud enough.
-		if (rest.context === 0) {
-			const level = loudest(rest.samples);
-			if (level < faintest) {
-				this.trace.event("turn.faint", { level });
-				this.speaker.resume();
-				this.send({ type: "listening" });
-				return true;
-			}
-		}
+		// A short turn, with no pieces, is doubted if faint.
+		const level = rest.context === 0 ? loudest(rest.samples) : 0;
+		let doubt: Doubt | undefined = level < faintest ? "faint" : undefined;
 		const began = this.trace.now;
 		let text: string;
 		try {
@@ -480,10 +478,16 @@ export class Engine {
 			return false;
 		}
 		this.trace.event("transcript", { text, took: this.trace.now - began });
-		// A hesitation alone, said while thinking, is no turn.
-		if (text === "" || hesitation(text)) {
+		if (text === "") {
 			this.speaker.resume();
 			this.send({ type: "listening" });
+			return true;
+		}
+		if (hesitation(text)) doubt ??= "hesitation";
+		if (doubt !== undefined) {
+			this.trace.event("turn.doubted", { doubt, level });
+			this.speaker.resume();
+			this.send({ type: "turn", text, doubt });
 			return true;
 		}
 		const { heard, cut } = this.speaker.stop();
