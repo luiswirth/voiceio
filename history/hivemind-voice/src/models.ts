@@ -87,17 +87,31 @@ export class Recognizer {
 		this.recognizer = recognizer;
 	}
 
-	transcribe(samples: Float32Array): Promise<string> {
-		const text = this.queue.then(() => this.decode(samples));
+	// The first `context` samples are heard only as what came before: the
+	// words that start in them are left out, so that a turn transcribed in
+	// pieces reads as one, its words cased and punctuated as within a
+	// sentence.
+	transcribe(samples: Float32Array, context = 0): Promise<string> {
+		const text = this.queue.then(() => this.decode(samples, context));
 		this.queue = text.catch(() => {});
 		return text;
 	}
 
-	private async decode(samples: Float32Array): Promise<string> {
+	private async decode(
+		samples: Float32Array,
+		context: number,
+	): Promise<string> {
 		const stream = this.recognizer.createStream();
 		stream.acceptWaveform({ sampleRate: listenRate, samples });
 		const result = await this.recognizer.decodeAsync(stream);
-		return result.text.trim();
+		if (context === 0) return result.text.trim();
+		// Tokens that start a word begin with a space.
+		const after = context / listenRate;
+		const first = result.tokens.findIndex(
+			(token, i) =>
+				(result.timestamps[i] ?? 0) >= after && token.startsWith(" "),
+		);
+		return first < 0 ? "" : result.tokens.slice(first).join("").trim();
 	}
 }
 
@@ -257,7 +271,9 @@ type SherpaRecognizer = {
 	createStream(): {
 		acceptWaveform(input: { sampleRate: number; samples: Float32Array }): void;
 	};
-	decodeAsync(stream: unknown): Promise<{ text: string }>;
+	decodeAsync(
+		stream: unknown,
+	): Promise<{ text: string; tokens: string[]; timestamps: number[] }>;
 };
 type SherpaTts = {
 	generateAsync(input: { text: string; sid: number; speed: number }): Promise<{

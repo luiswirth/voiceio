@@ -133,3 +133,21 @@ From the list voice set (backchannel onward), and what turned up on the way:
 - Kokoro crashes the process in libBNNS on some inputs on macOS 27 (FluidAudio issue 889), which could hit dotvoice's own speech.
 - The real agent takes 2.2 to 8.4 s from the prompt to its first chunk, which now dominates the response latency.
 - `swift test` with the Command Line Tools here needs `-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`.
+
+## 2026-10-11: Long turns transcribed in pieces, as they are spoken
+
+Real use showed a 2-minute turn reaching the box 8 s after its end, and its partial transcripts up to 7 s behind:
+each partial, and the end, transcribed the whole turn again.
+
+`research/long-turn.ts` feeds a 51 s monologue of 12 phrases with 0.5 s pauses, in real time.
+
+Change: a pause inside the turn that does not end it closes a piece of at least 4 s, which is transcribed at once.
+Partials and the end transcribe only what follows the last piece.
+Each piece hears the 2 s before it as context, and the words starting there are dropped (by Parakeet's token timestamps),
+so a piece that goes on a sentence starts lowercase, and the full stop that ended the piece before is dropped.
+
+- Turn arrives after the end of speech: 7.30 → 3.28 s.
+- Partial lag behind speech: median 1.12 → 0.38 s, 90th percentile 1.81 → 1.38 s.
+- Transcript: the same words. Two pieces still start with a capital after a comma ("client, An agent"), where the context ends in a pause.
+
+Without the context, the turn arrived after 3.43 s, with stray capitals and full stops at four of the joins.

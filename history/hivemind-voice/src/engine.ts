@@ -56,12 +56,33 @@ const preroll = listenRate / 2;
 // New audio between partial transcripts, and the least a turn needs for one.
 const interval = (listenRate * 7) / 10;
 const shortest = listenRate;
+// The least audio a piece of a turn holds before a pause ends it.
+const piece = 4 * listenRate;
 // How much covered audio is reported at once, at least, between turns.
 const reporting = listenRate;
 
 // A stretch of listening: contiguous audio, from the position `from` up to
 // `next`, of which everything before `covered` is accounted for.
 type Stretch = { from: number; next: number; covered: number };
+
+// A turn in progress, transcribed piece by piece at its pauses, so that
+// neither its partial transcripts nor its end wait on all of it: the text of
+// the pieces so far, and where they end, in the turn's audio as the listener
+// has it and in the engine's `audio`.
+type Pieces = { text: Promise<string>; turn: number; audio: number };
+
+// How much of the turn before a piece its transcription hears as context.
+const context = 2 * listenRate;
+
+// Joins the text of a piece to the text before it. A piece transcribed
+// with its context starts lowercase where the sentence goes on, and then
+// the full stop that ended the piece before, which had no context after
+// it, goes.
+function join(before: string, after: string): string {
+	if (before === "" || after === "") return before + after;
+	const goesOn = /^\p{Ll}/u.test(after);
+	return `${goesOn ? before.replace(/\.$/, "") : before} ${after}`;
+}
 
 // The voice's side of the floor, for a client that holds the conversation
 // itself: the user's turns go out, the messages to speak come in. The
@@ -86,6 +107,7 @@ export class Engine {
 	// How much of the turn's audio the last partial transcript covered.
 	private transcribed = 0;
 	private partial: Promise<void> | null = null;
+	private pieces: Pieces = noPieces();
 	// Bumped as each turn ends, so that a late partial is dropped.
 	private turns = 0;
 	private listening = false;
@@ -164,6 +186,7 @@ export class Engine {
 		}
 		for (const event of await this.listener.feed(samples)) {
 			if (event.kind === "started") await this.userStarted(epoch);
+			else if (event.kind === "paused") this.paused(event, epoch);
 			else if (!(await this.userEnded(event.turn, epoch))) return;
 		}
 		if (epoch === this.epoch && !this.speaking)
@@ -300,20 +323,24 @@ export class Engine {
 		)
 			return;
 		this.transcribed = this.audio.length;
-		const samples = this.audio.view().slice();
+		const samples = this.audio.view(this.pieces.audio).slice();
 		const turn = this.turns;
-		this.partial = this.transcribePartially(samples, turn).finally(() => {
-			this.partial = null;
-		});
+		const before = this.pieces.text;
+		this.partial = this.transcribePartially(samples, before, turn).finally(
+			() => {
+				this.partial = null;
+			},
+		);
 	}
 
 	private async transcribePartially(
 		samples: Float32Array,
+		before: Promise<string>,
 		turn: number,
 	): Promise<void> {
 		let text: string;
 		try {
-			text = await this.models.asr.transcribe(samples);
+			text = join(await before, await this.models.asr.transcribe(samples));
 		} catch {
 			return;
 		}
@@ -325,8 +352,35 @@ export class Engine {
 		if (epoch !== this.epoch) return;
 		this.speaking = true;
 		this.transcribed = 0;
+		this.pieces = noPieces();
 		this.speaker.pause();
 		this.send({ type: "speaking" });
+	}
+
+	// A pause inside the turn ends a piece of it, once the piece is long
+	// enough, which is transcribed at once.
+	private paused(pause: { into: number; at: number }, epoch: number): void {
+		if (epoch !== this.epoch || !this.speaking) return;
+		const cut = this.audio.length - (this.listener.heard - pause.at);
+		if (cut - this.pieces.audio < piece || pause.into <= this.pieces.turn)
+			return;
+		const from = Math.max(0, this.pieces.audio - context);
+		const samples = this.audio.view(from, cut).slice();
+		const before = this.pieces.text;
+		const began = this.trace.now;
+		const heard = this.pieces.audio === 0 ? 0 : this.pieces.audio - from;
+		const text = this.models.asr
+			.transcribe(samples, heard)
+			.then(async (said) => {
+				this.trace.event("transcript.piece", {
+					text: said,
+					took: this.trace.now - began,
+				});
+				return join(await before, said);
+			});
+		// A turn dropped before its end leaves its pieces unread.
+		text.catch(() => {});
+		this.pieces = { text, turn: pause.into, audio: cut };
 	}
 
 	// Whether the turn was told, so that listening goes on.
@@ -335,7 +389,16 @@ export class Engine {
 		epoch: number,
 	): Promise<boolean> {
 		if (epoch !== this.epoch) return true;
-		if (await this.turnEnded(samples)) return true;
+		const { text, turn } = this.pieces;
+		const rest =
+			samples.length === 0
+				? null
+				: {
+						before: text,
+						samples: samples.subarray(Math.max(0, turn - context)),
+						context: turn === 0 ? 0 : turn - Math.max(0, turn - context),
+					};
+		if (await this.turnEnded(rest)) return true;
 		// Its audio goes back to the client, as audio that reached no stretch.
 		this.restart(this.stretch?.next ?? null);
 		return false;
@@ -350,7 +413,12 @@ export class Engine {
 		this.finishing += 1;
 		let told: boolean;
 		try {
-			told = await this.turnEnded(this.audio.view().slice());
+			const { text, audio } = this.pieces;
+			told = await this.turnEnded({
+				before: text,
+				samples: this.audio.view(Math.max(0, audio - context)).slice(),
+				context: audio === 0 ? 0 : audio - Math.max(0, audio - context),
+			});
 		} finally {
 			this.finishing -= 1;
 		}
@@ -358,16 +426,24 @@ export class Engine {
 		else this.restart(this.stretch?.next ?? null);
 	}
 
-	// Transcribes the turn and tells it. Returns whether it did: not when
+	// Transcribes the rest of the turn after its pieces, and tells it, or,
+	// given null, takes back a pause. Returns whether it did: not when
 	// transcription failed.
-	private async turnEnded(samples: Float32Array): Promise<boolean> {
+	private async turnEnded(
+		rest: {
+			before: Promise<string>;
+			samples: Float32Array;
+			context: number;
+		} | null,
+	): Promise<boolean> {
 		this.speaking = false;
 		this.turns += 1;
 		this.audio.clear();
+		this.pieces = noPieces();
 		// The recognizer takes one transcription at a time.
 		await this.partial;
 		// A pause taken back, when the listener heard speech too early.
-		if (samples.length === 0) {
+		if (rest === null) {
 			this.speaker.resume();
 			this.send({ type: "listening" });
 			return true;
@@ -375,7 +451,11 @@ export class Engine {
 		const began = this.trace.now;
 		let text: string;
 		try {
-			text = await this.models.asr.transcribe(samples);
+			const last =
+				rest.samples.length === 0
+					? ""
+					: await this.models.asr.transcribe(rest.samples, rest.context);
+			text = join(await rest.before, last);
 		} catch (error) {
 			log(`transcription failed: ${error}`);
 			this.trace.event("transcript.failed", { error: String(error) });
@@ -403,4 +483,8 @@ export class Engine {
 		for (const message of this.messages.keys()) this.cut.add(message);
 		this.messages = new Map();
 	}
+}
+
+function noPieces(): Pieces {
+	return { text: Promise.resolve(""), turn: 0, audio: 0 };
 }
