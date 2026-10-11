@@ -464,7 +464,8 @@ export class Engine {
 			return false;
 		}
 		this.trace.event("transcript", { text, took: this.trace.now - began });
-		if (text === "") {
+		// A hesitation alone, said while thinking, is no turn.
+		if (text === "" || hesitation(text)) {
 			this.speaker.resume();
 			this.send({ type: "listening" });
 			return true;
@@ -487,4 +488,15 @@ export class Engine {
 
 function noPieces(): Pieces {
 	return { text: Promise.resolve(""), turn: 0, audio: 0 };
+}
+
+// Whether the words are hesitations only, such as "Hmm." or "Uh, um":
+// sounds made while thinking, which say nothing. A backchannel such as
+// "Mhm" or "Uh-huh" does say something, and is none.
+export function hesitation(text: string): boolean {
+	const words = text.toLowerCase().match(/[\p{L}\x27-]+/gu) ?? [];
+	return (
+		words.length > 0 &&
+		words.every((word) => /^(h+m+|u+h*m*|e+r+m*|a+h+)$/.test(word))
+	);
 }

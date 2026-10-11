@@ -7,6 +7,7 @@ import { concat, listenRate, type Player } from "../src/audio.ts";
 import { Engine, type FromEngine } from "../src/engine.ts";
 import { loadModels } from "../src/models.ts";
 import { resample } from "../src/rehearsal/signal.ts";
+import { Trace } from "../src/trace.ts";
 
 const pause = Number(process.argv[2] ?? 0.5);
 const sentences = [
@@ -52,8 +53,12 @@ const player: Player = {
 const start = performance.now();
 const now = () => (performance.now() - start) / 1000;
 const sent: { at: number; message: FromEngine }[] = [];
-const engine = new Engine(models, player, (message) =>
-	sent.push({ at: now(), message }),
+const trace = new Trace(process.env.TRACE ?? null);
+const engine = new Engine(
+	models,
+	player,
+	(message) => sent.push({ at: now(), message }),
+	trace,
 );
 await engine.receive({ type: "listen", on: true });
 
