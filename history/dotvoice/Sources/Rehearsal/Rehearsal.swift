@@ -122,6 +122,10 @@ public func listen(
     let to = min(track.count, from + SimulatedAudio.chunk)
     position.withLock { $0 = to }
     for case .ended(let turn) in try await listener.feed(Array(track[from..<to])) {
+      guard !turn.isEmpty else {
+        trace("transcript", ["text": ""])
+        continue
+      }
       var state = TdtDecoderState.make()
       let text = try await asr.transcribe(turn, decoderState: &state).text
       trace("transcript", ["text": .string(text)])

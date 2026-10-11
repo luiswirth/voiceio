@@ -28,6 +28,12 @@ public struct Listener {
   private var start: Int?
   /// Where its speech last ended, while the user is silent.
   private var silence: Int?
+  /// Voice activity before the last whole chunk, from which a look ahead
+  /// at the input since starts.
+  private var before: VadStreamState
+  /// Whether the user's speech was announced by a look ahead, before the
+  /// whole chunk that holds it confirmed it.
+  private var announced = false
   /// The longest stretch of a pause inside a turn that the turn detector
   /// hears, so that its verdict does not depend on how long the user paused.
   private static let gap = Int(0.3 * Double(VadManager.sampleRate))
@@ -41,6 +47,7 @@ public struct Listener {
     self.config = config
     self.patience = patience
     state = await vad.makeStreamState()
+    before = state
   }
 
   public mutating func feed(_ samples: [Float]) async throws -> [Event] {
@@ -51,20 +58,29 @@ public struct Listener {
       pending.removeFirst(VadManager.chunkSize)
       recent += chunk
       let result = try await vad.processStreamingChunk(chunk, state: state, config: config)
+      before = state
       state = result.state
       switch result.event?.kind {
       case .speechStart:
         trace("vad.start", ["audio": Self.seconds(result.event!.sampleIndex)])
         if start == nil {
           start = result.event!.sampleIndex
-          events.append(.started)
+          if !announced { events.append(.started) }
         }
+        announced = false
         silence = nil
       case .speechEnd:
         silence = result.event!.sampleIndex
         trace("vad.end", ["audio": Self.seconds(silence!)])
         if let event = try judge() { events.append(event) }
       case nil:
+        if announced, start == nil {
+          // The look ahead heard speech that its whole chunk did not: a turn
+          // of no words.
+          announced = false
+          trace("vad.retracted")
+          events.append(.ended([]))
+        }
         guard let silence else { break }
         if Self.seconds(between: silence, and: offset + recent.count) >= patience.wait {
           events.append(end(reason: "wait"))
@@ -74,7 +90,24 @@ public struct Listener {
       }
       trim()
     }
+    if let onset = try await lookAhead() { events.append(onset) }
     return events
+  }
+
+  /// Voice activity comes in whole chunks of 256 ms, so speech that starts
+  /// in one is heard only once it is complete. Between chunks, the last
+  /// chunk's worth of input is judged from the state before the last whole
+  /// chunk, without keeping the result, to announce the user's speech up to
+  /// a chunk sooner.
+  private mutating func lookAhead() async throws -> Event? {
+    guard start == nil, !announced, !state.triggered, !pending.isEmpty else { return nil }
+    let window = Array((recent + pending).suffix(VadManager.chunkSize))
+    guard window.count == VadManager.chunkSize else { return nil }
+    let result = try await vad.processStreamingChunk(window, state: before, config: config)
+    guard result.event?.kind == .speechStart else { return nil }
+    announced = true
+    trace("vad.onset", ["probability": .number(Double(result.probability))])
+    return .started
   }
 
   /// Judges the turn so far, during a pause, and ends it if it sounds

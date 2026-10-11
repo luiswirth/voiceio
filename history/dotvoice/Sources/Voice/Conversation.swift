@@ -40,6 +40,10 @@ actor Conversation {
   }
 
   func userEnded(_ samples: [Float]) async {
+    guard !samples.isEmpty else {
+      await speaker.resume()
+      return
+    }
     var state = TdtDecoderState.make()
     let began = trace.now
     let text: String

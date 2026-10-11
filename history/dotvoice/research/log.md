@@ -101,3 +101,35 @@ The cost is half a second on every turn, against the 0.5 s target in `experience
     It sends text in bursts, so the first clause often arrives with its sentence.
 - What now dominates with the real agent: the prompt to its first chunk, 2.2 to 8.4 s over six runs.
   That belongs to the agent, not the voice layer.
+
+## 2026-10-11: Announce the user's speech between voice activity chunks
+
+What bounded barge-in: Silero in FluidAudio judges whole chunks of 4096 samples (256 ms), so speech starting in a chunk is heard only once the chunk is complete, and sometimes a chunk later.
+On the 300 human clips, offline, from the start of a clip to the listener announcing speech: median 0.24 s, 90th percentile 0.40 s.
+The speech-start threshold (0.85) was left as it is.
+
+Change: with each microphone delivery (about 85 ms), the listener judges the last 256 ms of input from the voice activity state before the last whole chunk, without keeping the result.
+Speech it hears there pauses the voice at once (`vad.onset` in the trace).
+If the whole chunk then hears no speech, the announcement is retracted (`vad.retracted`) as a turn of no words, which resumes the voice.
+
+- Human clips, offline: median 0.24 → 0.11 s, 90th percentile 0.40 → 0.24 s; 6 retractions in 300 clips. Turn-taking unchanged.
+- Interruption scenario, real time: voice paused 0.40 → 0.12 s after the user's onset.
+- Cough: still no effect. "Mhm.": pauses after 0.15 s, and still cuts the agent (item 4).
+
+## 2026-10-11: Open at the end of this round
+
+From the list voice set (backchannel onward), and what turned up on the way:
+
+- Backchannel: a short backchannel while the agent speaks still takes the floor, since any transcript interrupts.
+  Kokoro's "Mhm." transcribes as "Yeah." or "Mm-hmm.".
+- Heard-text rounding: a one-word line cut partway yields an empty heard text, since the word count rounds down.
+  The heard-fidelity metric itself looks unreliable: in the last interruption run it compared the marker against a transcript of the played segment that does not match it ("…the first time"); check `played` against `line.queued` before trusting it.
+- Echo: with gain 0.3 and no echo cancellation modeled, the agent interrupts itself until the run times out.
+  A realistic low gain is still to be added beside this worst case, and a turn whose transcript matches what the speaker is playing could be suppressed.
+  With the look-ahead, echo may now pause the voice sooner too.
+- End latency: a finished turn now ends after about 1.24 s (median, human clips), against the 0.5 s target, for the sake of cut-offs.
+  Settle and confidence are flags; a turn detector that sees the transcript too might recover the latency.
+- Kokoro as the user cannot sound unfinished, so staged turn-taking sets overstate cut-offs; the human clips are the measure there.
+- Kokoro crashes the process in libBNNS on some inputs on macOS 27 (FluidAudio issue 889), which could hit dotvoice's own speech.
+- The real agent takes 2.2 to 8.4 s from the prompt to its first chunk, which now dominates the response latency.
+- `swift test` with the Command Line Tools here needs `-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`.
