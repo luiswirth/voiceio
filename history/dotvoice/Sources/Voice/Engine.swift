@@ -82,7 +82,8 @@ public func serveEngine(patience: Patience, speed: Float, audio: any Audio, trac
       }
     }
     log("listening")
-    send(["type": "ready"])
+    trace("engine.sent", ["type": "ready"])
+    write(["type": "ready"])
     try await group.next()
     group.cancelAll()
   }
@@ -115,6 +116,7 @@ actor Engine {
       log("not a JSON line: \(line)")
       return
     }
+    trace("engine.received", ["line": .string(line)])
     let message = request["message"]?.string
     switch request["type"]?.string {
     case "say":
@@ -142,6 +144,8 @@ actor Engine {
       listening = on
       if !on {
         await endEarly(keep: true)
+        // Listening again starts from a fresh listener, with no turn left open.
+        epoch += 1
         audio = []
       }
       // The engine restarted under the speaker, losing what was queued.
@@ -176,8 +180,8 @@ actor Engine {
   private static let shortest = VadManager.sampleRate
 
   private var listening = false
-  /// Bumped each time a turn is ended early, so that the listener starts
-  /// afresh and its events of before are dropped.
+  /// Bumped each time a turn is ended early and each time listening stops,
+  /// so that the listener starts afresh and its events of before are dropped.
   private var epoch = 0
 
   /// Takes the microphone's input, ahead of the listener's events for it.
@@ -271,10 +275,15 @@ actor Engine {
     messages = [:]
     send(["type": "turn", "text": .string(text)])
   }
+
+  private func send(_ message: [String: JSON]) {
+    trace("engine.sent", message)
+    write(message)
+  }
 }
 
 /// Writes one line to the client.
-private func send(_ message: [String: JSON]) {
+private func write(_ message: [String: JSON]) {
   var line = (try? JSONEncoder().encode(JSON.object(message))) ?? Data()
   line.append(0x0A)
   FileHandle.standardOutput.write(line)

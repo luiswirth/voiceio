@@ -80,10 +80,14 @@ struct Engine: AsyncParsableCommand {
 
   @OptionGroup var conversation: ConversationOptions
 
+  @Option(help: "Write a timestamped trace of the engine to this file, as JSON lines.")
+  var trace: String?
+
   func run() async throws {
     let settings = try conversation.settings(command: [], typed: false)
     try await serveEngine(
-      patience: settings.patience, speed: settings.speed, audio: EngineAudio(), trace: Trace())
+      patience: settings.patience, speed: settings.speed, audio: EngineAudio(),
+      trace: Trace(writingTo: trace.map { URL(fileURLWithPath: $0) }))
   }
 }
 
