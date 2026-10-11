@@ -26,3 +26,12 @@ import Testing
   #expect(decoded["id"]?.int == 1)
   #expect(decoded["result"]?["ok"] == true)
 }
+
+@Test func sentencesStartAtALongEnoughClause() {
+  var sentences = Sentences(clause: 4)
+  #expect(sentences.add("Yes, so the deploy failed, ") == ["Yes, so the deploy failed,"])
+  #expect(
+    sentences.add("because the migration, which ran, timed out. ") == [
+      "because the migration, which ran, timed out."
+    ])
+}

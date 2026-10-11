@@ -86,3 +86,18 @@ Kokoro scenarios, offline: question 0.67 → 1.23 s end latency; 1.5 s pause 0.8
 3 s pause 0.82 → 1.59 s. The staged sets still show the cut-offs that come from Kokoro sounding finished.
 
 The cost is half a second on every turn, against the 0.5 s target in `experience.md`; cut-offs rank first there.
+
+## 2026-10-11: First audio sooner: a warm synthesizer, and a first clause
+
+`research/first-audio.py` splits the time from the prompt to the first audible word.
+
+- Warm-up: the first synthesis after loading took 0.75 to 1 s, later ones 0.2 to 0.5 s.
+  One throwaway synthesis right after loading (`Models.load`, shared by `converse` and the engine) brings the first line to 0.19 s for a short one.
+- First clause: the first piece of a reply may now end at a comma or a dash once it has four words, instead of only at the end of a sentence.
+  Later pieces still end at sentences.
+  - Fake agent, 30 words per second, a 26-word first sentence (`scenarios/09-long-first-sentence.json`), three runs each:
+    first chunk to first audible word 1.28 to 1.34 → 0.57 to 0.61 s; synthesis of the first piece 0.45 → 0.26 s.
+  - Real agent (claude-agent-acp), three runs each: 0.52 to 0.69 → 0.42 to 0.61 s.
+    It sends text in bursts, so the first clause often arrives with its sentence.
+- What now dominates with the real agent: the prompt to its first chunk, 2.2 to 8.4 s over six runs.
+  That belongs to the agent, not the voice layer.

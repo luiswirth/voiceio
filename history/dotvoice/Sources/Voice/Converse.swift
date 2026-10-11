@@ -55,13 +55,9 @@ public func converse(_ settings: Settings, audio: any Audio, trace: Trace) async
       encoding: .utf8)
 
   AppLogger.minimumLevel = settings.verbose ? .info : .warning
-  log("loading models")
-  let tts = KokoroAneManager()
-  try await tts.initialize()
-  let asr = AsrManager(models: try await AsrModels.downloadAndLoad(version: .v3))
-  let vad = try await VadManager()
-  let detector = try await TurnDetector()
-  let speaker = Speaker(audio: audio, tts: tts, speed: settings.speed, trace: trace)
+  let models = try await Models.load(speed: settings.speed)
+  let (asr, vad, detector) = (models.asr, models.vad, models.detector)
+  let speaker = Speaker(audio: audio, tts: models.tts, speed: settings.speed, trace: trace)
 
   let agent = try Agent(command: settings.command, verbose: settings.verbose)
   // The group waits for the agent to exit, so the agent is ended on the way out.
