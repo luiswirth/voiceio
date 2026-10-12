@@ -204,3 +204,26 @@ The turn's own pieces still end only at pauses, since cutting turns there lost o
 `research/long-turn.ts 0.1` (157 words, pauses of 0.1 s, so one piece):
 - Partial lag behind speech: median 1.10 → -0.09 s, 90th percentile 1.57 → 1.10 s, max 1.97 → 4.13 s, the max where partials came out as no words.
 - Transcript: unchanged.
+
+## 2026-10-12: A turn is transcribed in overlapping windows
+
+In real use, a long turn arrived seconds after it ended: 2.0 to 3.9 s for turns of 45 s, 5.3 and 7.0 s for turns of 69 s.
+The turn was cut into pieces only at pauses of 0.2 s or more, and the user often speaks for 20 s without one, so the last piece left to transcribe at the end was long.
+Cutting the turn at its quietest moment instead lost or doubled a word at three of six cuts.
+
+Change: the turn is transcribed in windows of 12 s, each hearing the last 5 s of the one before, in the background as the user speaks.
+Two windows are joined where they agree: at two consecutive words alike, at about the same time, nearest the middle of the overlap.
+Where they never agree, the cut keeps the most words of both.
+Parakeet at times skips seconds of speech in a window it hears whole elsewhere; a window with loud audio and no word for 1.5 s is heard again with 0.5 s or 1 s of silence before it, which changes what it skips.
+A window starts only on speech, so a pause that may end the turn starts none, and the partial transcript heard during it is the turn's end.
+Only the rest after the last window is transcribed at the end, never more than 12 s.
+
+Replaying the recordings in real time (`research/replay.ts --realtime`), the turn arrives after its end:
+- Turns of 39 to 70 s: 0.0 to 0.6 s, against 2.0 to 7.0 s live before.
+- Turns of 11 to 24 s: 0.0 to 0.3 s.
+
+The text, replayed against the engine before, differs in 45 of 1250 words (3.6%).
+The differences go both ways and are the recognizer's: "maxwell gp" for "maxw", "agentic" for "and genetic", "myself" for "my setup", a faint phantom that is no longer heard.
+Offline, joining windows of 12 s with 5 s of overlap differs from transcribing each turn whole in 0 to 10% of the words; windows of 8 s with 1.5 s of overlap, cut between words, in up to 27%.
+
+`research/long-turn.ts`: the turn arrives 0.48 s after its end with pauses of 0.1 s (0.86 s before), 0.27 s with pauses of 0.5 s (0.11 s before); partial lag median 0.46 s.

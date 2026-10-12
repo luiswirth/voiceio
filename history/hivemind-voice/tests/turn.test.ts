@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hesitation, loudest } from "../src/engine.ts";
+import { loudest } from "../src/audio.ts";
+import { hesitation } from "../src/engine.ts";
 
 test("hesitations alone are no turn, backchannels and words are", () => {
 	for (const text of ["Hmm.", "Hm", "Um,", "Uh, um.", "Erm...", "Ah."])

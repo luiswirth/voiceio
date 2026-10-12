@@ -73,3 +73,16 @@ export function concat(parts: Float32Array[]): Float32Array {
 	}
 	return result;
 }
+
+// The level of the loudest 100 ms of audio, in dBFS, in steps of 50 ms.
+export function loudest(samples: Float32Array): number {
+	const window = listenRate / 10;
+	let most = 0;
+	for (let from = 0; from < samples.length; from += window / 2) {
+		const to = Math.min(samples.length, from + window);
+		let sum = 0;
+		for (let i = from; i < to; i++) sum += (samples[i] ?? 0) ** 2;
+		most = Math.max(most, sum / window);
+	}
+	return 10 * Math.log10(most || 1e-12);
+}

@@ -18,10 +18,8 @@ export const patience: Patience = { settle: 0.75, confidence: 0.95, wait: 3 };
 export type ListenerEvent =
 	| { kind: "started" }
 	// The turn's audio, from its first speech to its last; empty for a turn of no words.
-	| { kind: "ended"; turn: Float32Array }
-	// A pause inside the turn that did not end it: where it starts, in
-	// samples into the turn, and as an absolute position, as `heard` counts.
-	| { kind: "paused"; into: number; at: number };
+	// Where its speech ended, as `heard` counts.
+	| { kind: "ended"; turn: Float32Array; end: number };
 
 // The silence that counts as a pause.
 const pause = 0.2;
@@ -93,19 +91,17 @@ export class Listener {
 				this.trace.event("vad.end", { audio: seconds(event.sample) });
 				const ended = await this.judge();
 				if (ended) events.push(ended);
-				else if (this.start !== null)
-					events.push({
-						kind: "paused",
-						into: event.sample - this.start,
-						at: event.sample,
-					});
 			} else {
 				if (this.announced && this.start === null) {
 					// The look ahead heard speech that its whole chunk did not: a turn
 					// of no words.
 					this.announced = false;
 					this.trace.event("vad.retracted");
-					events.push({ kind: "ended", turn: new Float32Array(0) });
+					events.push({
+						kind: "ended",
+						turn: new Float32Array(0),
+						end: this.now,
+					});
 				}
 				if (this.silence !== null) {
 					if (seconds(this.now - this.silence) >= this.patience.wait) {
@@ -127,6 +123,12 @@ export class Listener {
 	// before is in the turns it ended, or silence.
 	get kept(): number {
 		return this.offset;
+	}
+
+	// Where the user's speech last ended, as `heard` counts, while they are
+	// silent in a turn.
+	get paused(): number | null {
+		return this.start === null ? null : this.silence;
 	}
 
 	// The absolute position just past the last sample fed.
@@ -206,7 +208,7 @@ export class Listener {
 		const turn = this.audio(to);
 		this.start = null;
 		this.silence = null;
-		return { kind: "ended", turn };
+		return { kind: "ended", turn, end: to };
 	}
 
 	// Keeps the turn in progress, or else one second for the padding before

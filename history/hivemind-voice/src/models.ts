@@ -7,6 +7,7 @@ import type { Speech } from "./speaker.ts";
 import { log } from "./trace.ts";
 import { TurnDetector } from "./turn-detector.ts";
 import { Vad } from "./vad.ts";
+import type { Word } from "./windows.ts";
 
 // sherpa-onnx's Node addon is CommonJS without types.
 const sherpa = createRequire(import.meta.url)("sherpa-onnx-node");
@@ -88,31 +89,36 @@ export class Recognizer {
 		this.recognizer = recognizer;
 	}
 
-	// The first `context` samples are heard only as what came before: the
-	// words that start in them are left out, so that a turn transcribed in
-	// pieces reads as one, its words cased and punctuated as within a
-	// sentence.
-	transcribe(samples: Float32Array, context = 0): Promise<string> {
-		const text = this.queue.then(() => this.decode(samples, context));
-		this.queue = text.catch(() => {});
-		return text;
+	transcribe(samples: Float32Array): Promise<string> {
+		return this.words(samples).then((words) =>
+			words
+				.map((word) => word.text)
+				.join("")
+				.trim(),
+		);
 	}
 
-	private async decode(
-		samples: Float32Array,
-		context: number,
-	): Promise<string> {
-		const stream = this.recognizer.createStream();
-		stream.acceptWaveform({ sampleRate: listenRate, samples });
-		const result = await this.recognizer.decodeAsync(stream);
-		if (context === 0) return result.text.trim();
-		// Tokens that start a word begin with a space.
-		const after = context / listenRate;
-		const first = result.tokens.findIndex(
-			(token, i) =>
-				(result.timestamps[i] ?? 0) >= after && token.startsWith(" "),
-		);
-		return first < 0 ? "" : result.tokens.slice(first).join("").trim();
+	// The words heard, each with where it starts, in samples into `samples`.
+	words(samples: Float32Array): Promise<Word[]> {
+		const words = this.queue.then(async () => {
+			const stream = this.recognizer.createStream();
+			stream.acceptWaveform({ sampleRate: listenRate, samples });
+			const result = await this.recognizer.decodeAsync(stream);
+			const words: Word[] = [];
+			result.tokens.forEach((token, i) => {
+				const last = words.at(-1);
+				// Tokens that start a word begin with a space.
+				if (last === undefined || token.startsWith(" "))
+					words.push({
+						start: Math.round((result.timestamps[i] ?? 0) * listenRate),
+						text: token,
+					});
+				else last.text += token;
+			});
+			return words;
+		});
+		this.queue = words.catch(() => {});
+		return words;
 	}
 }
 

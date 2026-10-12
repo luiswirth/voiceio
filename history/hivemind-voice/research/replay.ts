@@ -3,9 +3,10 @@
 // makes of it, timed by the position in the audio. Writes a trace beside
 // nothing, and prints each turn: when it starts and ends, why it ended, and
 // its text. With `--playing`, the speaker plays throughout, as if the
-// user always spoke over the voice.
+// user always spoke over the voice. With `--realtime`, it is fed as fast as
+// it was recorded, and each turn tells how long after its end it came.
 //
-// usage: node research/replay.ts [--playing] <recording directory> [trace file]
+// usage: node research/replay.ts [--playing] [--realtime] <recording directory> [trace file]
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,11 +16,12 @@ import { loadModels } from "../src/models.ts";
 import { Trace } from "../src/trace.ts";
 
 const args = process.argv.slice(2);
-const playing = args[0] === "--playing";
-const [directory, traceFile] = playing ? args.slice(1) : args;
+const playing = args.includes("--playing");
+const realtime = args.includes("--realtime");
+const [directory, traceFile] = args.filter((arg) => !arg.startsWith("--"));
 if (directory === undefined) {
 	console.error(
-		"usage: replay.ts [--playing] <recording directory> [trace file]",
+		"usage: replay.ts [--playing] [--realtime] <recording directory> [trace file]",
 	);
 	process.exit(2);
 }
@@ -65,13 +67,21 @@ let position = 0;
 const trace = new Trace(traceFile ?? null, () => position / listenRate);
 const turns: { file: string; end: number; text: string }[] = [];
 let file = "";
+// When the last turn ended, by the clock.
+let ended = 0;
 trace.observe(({ name, fields }) => {
-	if (name === "turn.end")
+	if (name === "turn.end") {
+		ended = performance.now();
 		console.log(
 			`${file} ${Number(fields.start).toFixed(1)}–${Number(fields.end).toFixed(1)} s, ${fields.reason}`,
 		);
-	if (name === "transcript" || name === "transcript.failed")
-		console.log(`  ${JSON.stringify(fields.text ?? fields.error)}`);
+	}
+	if (name === "transcript" || name === "transcript.failed") {
+		const after = realtime
+			? `after ${((performance.now() - ended) / 1000).toFixed(2)} s: `
+			: "";
+		console.log(`  ${after}${JSON.stringify(fields.text ?? fields.error)}`);
+	}
 	if (name === "engine.sent" && fields.type === "turn")
 		turns.push({ file, end: position / listenRate, text: String(fields.text) });
 });
@@ -102,9 +112,14 @@ for (file of files) {
 	// A stretch starts afresh, as the client starts it.
 	position = 0;
 	const chunk = 1360;
+	const began = performance.now();
 	for (let i = 0; i < samples.length; i += chunk) {
 		position = i;
-		await engine.hear(samples.subarray(i, i + chunk), i);
+		const wait = i / listenRate - (performance.now() - began) / 1000;
+		if (realtime && wait > 0)
+			await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+		const heard = engine.hear(samples.subarray(i, i + chunk), i);
+		if (!realtime) await heard;
 	}
 	position = samples.length;
 	// Turning the mic off tells the turn in progress.
