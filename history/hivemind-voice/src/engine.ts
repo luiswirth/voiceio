@@ -55,6 +55,8 @@ export type ToEngine =
 	// Stopping finishes the turn in progress. Why, if given, goes to the
 	// trace.
 	| { type: "listen"; on: boolean; why?: string }
+	// The client sent the user's draft, and what sent it, for the trace only.
+	| { type: "sent"; how: string }
 	// Transcribes audio apart from listening, as the client recovers what
 	// listening missed: a `transcript` with the id answers.
 	| { type: "transcribe"; id: string; samples: Float32Array };
@@ -280,6 +282,8 @@ export class Engine {
 			}
 			case "finish":
 				await this.finish();
+				return;
+			case "sent":
 				return;
 			case "stop":
 				this.speaker.stop();
