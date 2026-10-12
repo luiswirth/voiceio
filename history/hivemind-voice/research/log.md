@@ -189,3 +189,18 @@ The threshold of doubt moves from -40 to -35 dBFS with it.
 - 2026-10-11T21-09: 5 → 4 turns, the phantom "Okay." gone.
 
 Pausing the voice for the user now waits for the first 100 ms at -35 dBFS, at most 0.25 s later in these recordings.
+
+## 2026-10-12: Partial transcripts no longer slow down with the turn
+
+In real use, the live text of a long turn updated ever more slowly toward its end, then stood still until the turn arrived.
+Each partial transcribed everything since the turn's last piece, and pieces end only at pauses of 0.2 s or more.
+A turn spoken without such pauses is one growing piece: 22 s in the recording of 2026-10-11T21-57, the last partials 2.3 s apart.
+
+Change: speech after the last cut is cut every 8 s at its quietest 20 ms, for the partials only.
+That stretch is transcribed once, with 2 s of context, and the partials start from its text, with the same context.
+A partial whose new stretch comes out as no words is not sent: Parakeet returns nothing for about 6% of such windows, and a slightly longer one does not.
+The turn's own pieces still end only at pauses, since cutting turns there lost or doubled a word at three of six cuts.
+
+`research/long-turn.ts 0.1` (157 words, pauses of 0.1 s, so one piece):
+- Partial lag behind speech: median 1.10 → -0.09 s, 90th percentile 1.57 → 1.10 s, max 1.97 → 4.13 s, the max where partials came out as no words.
+- Transcript: unchanged.

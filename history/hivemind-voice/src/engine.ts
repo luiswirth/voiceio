@@ -85,6 +85,14 @@ type Stretch = { from: number; next: number; covered: number };
 // has it and in the engine's `audio`.
 type Pieces = { text: Promise<string>; turn: number; audio: number };
 
+// The most audio a partial transcript transcribes after the text settled
+// before it.
+const longest = 8 * listenRate;
+// The span before the longest piece's end in which it is cut.
+const quietest = listenRate;
+// The frame in which the quietest moment is looked for.
+const frame = listenRate / 50;
+
 // How much of the turn before a piece its transcription hears as context.
 const context = 2 * listenRate;
 
@@ -125,6 +133,11 @@ export class Engine {
 	private transcribed = 0;
 	private partial: Promise<void> | null = null;
 	private pieces: Pieces = noPieces();
+	// The pieces whose text is known, which the partial transcripts start
+	// from, so that they need not wait for a piece's transcription.
+	private settled = { text: "", audio: 0 };
+	// The furthest the turn was cut, into pieces or for the partials.
+	private cutTo = 0;
 	// Bumped as each turn ends, so that a late partial is dropped.
 	private turns = 0;
 	private listening = false;
@@ -206,7 +219,10 @@ export class Engine {
 			else if (event.kind === "paused") this.paused(event, epoch);
 			else if (!(await this.userEnded(event.turn, epoch))) return;
 		}
-		if (epoch === this.epoch) this.heardLoud(samples.length);
+		if (epoch === this.epoch) {
+			this.heardLoud(samples.length);
+			this.cutLong();
+		}
 		if (epoch === this.epoch && !this.speaking)
 			this.cover(this.base + this.listener.kept, false);
 	}
@@ -342,28 +358,39 @@ export class Engine {
 		)
 			return;
 		this.transcribed = this.audio.length;
-		const samples = this.audio.view(this.pieces.audio).slice();
+		// After a piece, with its context, as the next piece is transcribed.
+		const { text: before, audio } = this.settled;
+		const from = Math.max(0, audio - context);
+		const samples = this.audio.view(from).slice();
+		const heard = audio === 0 ? 0 : audio - from;
 		const turn = this.turns;
-		const before = this.pieces.text;
-		this.partial = this.transcribePartially(samples, before, turn).finally(
-			() => {
-				this.partial = null;
-			},
-		);
+		this.partial = this.transcribePartially(
+			samples,
+			heard,
+			before,
+			turn,
+		).finally(() => {
+			this.partial = null;
+		});
 	}
 
 	private async transcribePartially(
 		samples: Float32Array,
-		before: Promise<string>,
+		heard: number,
+		before: string,
 		turn: number,
 	): Promise<void> {
-		let text: string;
+		let said: string;
 		try {
-			text = join(await before, await this.models.asr.transcribe(samples));
+			said = await this.models.asr.transcribe(samples, heard);
 		} catch {
 			return;
 		}
-		if (text === "" || turn !== this.turns || !this.announced) return;
+		// Speech after the settled text that comes out as no words is the
+		// recognizer missing it, which a window a little longer does not:
+		// the partial before stays.
+		if (said === "" || turn !== this.turns || !this.announced) return;
+		const text = join(before, said);
 		this.send({ type: "partial", text });
 	}
 
@@ -373,6 +400,8 @@ export class Engine {
 		this.announced = false;
 		this.transcribed = 0;
 		this.pieces = noPieces();
+		this.settled = { text: "", audio: 0 };
+		this.cutTo = 0;
 		if (!this.speaker.playing) this.announce();
 	}
 
@@ -390,12 +419,61 @@ export class Engine {
 	}
 
 	// A pause inside the turn ends a piece of it, once the piece is long
-	// enough, which is transcribed at once.
+	// enough.
 	private paused(pause: { into: number; at: number }, epoch: number): void {
 		if (epoch !== this.epoch || !this.speaking) return;
 		const cut = this.audio.length - (this.listener.heard - pause.at);
 		if (cut - this.pieces.audio < piece || pause.into <= this.pieces.turn)
 			return;
+		this.cutPiece(cut, pause.into);
+	}
+
+	// Speech grown to the longest since the last cut is cut at its quietest
+	// frame near its end, for the partial transcripts only: their text
+	// settles there, so that they need not transcribe the whole piece. The
+	// turn's own pieces end only at pauses, where cutting loses no words.
+	private cutLong(): void {
+		if (!this.speaking) return;
+		const end = this.audio.length;
+		if (end - this.cutTo < longest) return;
+		let cut = end - quietest;
+		let least = Number.POSITIVE_INFINITY;
+		for (let at = end - quietest; at + frame <= end; at += frame) {
+			let sum = 0;
+			for (const sample of this.audio.view(at, at + frame)) sum += sample ** 2;
+			if (sum < least) {
+				least = sum;
+				cut = at + frame / 2;
+			}
+		}
+		this.cutTo = cut;
+		const { text: before, audio } = this.settled;
+		const from = Math.max(0, audio - context);
+		const heard = audio === 0 ? 0 : audio - from;
+		this.settle(
+			this.models.asr
+				.transcribe(this.audio.view(from, cut).slice(), heard)
+				.then((said) => join(before, said)),
+			cut,
+		);
+	}
+
+	// The text of the turn up to `cut`, once known, is where the partial
+	// transcripts start.
+	private settle(text: Promise<string>, cut: number): void {
+		const turn = this.turns;
+		void text.then(
+			(settled) => {
+				if (turn === this.turns && cut > this.settled.audio)
+					this.settled = { text: settled, audio: cut };
+			},
+			() => {},
+		);
+	}
+
+	// Ends a piece at `cut` in the engine's audio, `into` the listener's
+	// turn, and transcribes it at once.
+	private cutPiece(cut: number, into: number): void {
 		const from = Math.max(0, this.pieces.audio - context);
 		const samples = this.audio.view(from, cut).slice();
 		const before = this.pieces.text;
@@ -412,7 +490,9 @@ export class Engine {
 			});
 		// A turn dropped before its end leaves its pieces unread.
 		text.catch(() => {});
-		this.pieces = { text, turn: pause.into, audio: cut };
+		this.pieces = { text, turn: into, audio: cut };
+		this.cutTo = Math.max(this.cutTo, cut);
+		this.settle(text, cut);
 	}
 
 	// Whether the turn was told, so that listening goes on.
@@ -472,6 +552,8 @@ export class Engine {
 		this.turns += 1;
 		this.audio.clear();
 		this.pieces = noPieces();
+		this.settled = { text: "", audio: 0 };
+		this.cutTo = 0;
 		// The recognizer takes one transcription at a time.
 		await this.partial;
 		// A turn too faint to be told, heard while the speaker played.
