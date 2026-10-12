@@ -10,7 +10,11 @@ Hivemind's design, section "Voice" (`project/design.md`), holds the decisions it
   It touches no audio device: the client owns the microphone and the speaker.
 - It knows nothing of Hivemind:
   Hivemind uses it as a library, so that it can be researched in isolation, without a hive.
-- Its models run locally, on the CPU.
+- Its models need not run locally:
+  It hears with local models, on the CPU.
+  It speaks with ElevenLabs where it has a key for it, and with the local synthesizer otherwise,
+  which also speaks whatever ElevenLabs cannot, such as once the plan's characters are spent.
+  Tests and research speak with the local synthesizer only, so that they spend no characters.
 
 ## Research
 

@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import type { Player } from "./audio.ts";
+import { ElevenLabs, elevenLabsKey } from "./elevenlabs.ts";
 import { Engine, type FromEngine, type ToEngine } from "./engine.ts";
 import { loadModels } from "./models.ts";
 import { Recorder } from "./recorder.ts";
@@ -111,7 +112,16 @@ async function serve(): Promise<void> {
 		values.record === undefined
 			? null
 			: path.join(values.record, new Date().toISOString().replace(/:/g, "-"));
-	const models = await loadModels();
+	// It speaks with ElevenLabs where there is a key for it, and else with
+	// the local synthesizer, which also speaks what ElevenLabs cannot.
+	const loaded = await loadModels();
+	const key = elevenLabsKey();
+	const voice = process.env.ELEVENLABS_VOICE;
+	const models =
+		key === null
+			? loaded
+			: { ...loaded, speech: new ElevenLabs(key, loaded.tts, voice) };
+	log(key === null ? "speaking with Kokoro" : "speaking with ElevenLabs");
 	if (recording !== null) fs.mkdirSync(recording, { recursive: true });
 	const trace = new Trace([
 		...(values.trace === undefined ? [] : [values.trace]),

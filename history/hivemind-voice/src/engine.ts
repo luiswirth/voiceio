@@ -151,7 +151,7 @@ export class Engine {
 		patience = defaultPatience,
 	) {
 		this.models = models;
-		this.speaker = new Speaker(player, models.tts, trace);
+		this.speaker = new Speaker(player, models.speech, trace);
 		this.send = (message) => {
 			trace.event("engine.sent", message);
 			send(message);

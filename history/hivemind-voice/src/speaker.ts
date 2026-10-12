@@ -1,6 +1,10 @@
 import { type Player, speechRate } from "./audio.ts";
-import type { Synthesizer } from "./models.ts";
 import { log, type Trace } from "./trace.ts";
+
+// What speaks a line: its samples, at `speechRate`.
+export interface Speech {
+	synthesize(text: string): Promise<Float32Array>;
+}
 
 type Line = {
 	text: string;
@@ -13,7 +17,7 @@ type Line = {
 // Speaks lines in order and keeps track of how much of them was heard.
 export class Speaker {
 	private readonly player: Player;
-	private readonly tts: Synthesizer;
+	private readonly tts: Speech;
 	private readonly trace: Trace;
 	// Lines handed to the player and not yet played back, in order.
 	private queue: Line[] = [];
@@ -26,7 +30,7 @@ export class Speaker {
 	// Bumped by `stop`, so that work started before it is dropped.
 	private generation = 0;
 
-	constructor(player: Player, tts: Synthesizer, trace: Trace) {
+	constructor(player: Player, tts: Speech, trace: Trace) {
 		this.player = player;
 		this.tts = tts;
 		this.trace = trace;

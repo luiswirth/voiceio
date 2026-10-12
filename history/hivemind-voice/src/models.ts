@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { listenRate } from "./audio.ts";
+import type { Speech } from "./speaker.ts";
 import { log } from "./trace.ts";
 import { TurnDetector } from "./turn-detector.ts";
 import { Vad } from "./vad.ts";
@@ -142,6 +143,8 @@ export type Models = {
 	detector: TurnDetector;
 	asr: Recognizer;
 	tts: Synthesizer;
+	// What the voice speaks with: `tts`, unless replaced.
+	speech: Speech;
 };
 
 // The models that the voice hears and speaks with, fetched into `cache` on
@@ -184,13 +187,15 @@ export async function loadModels(
 			numThreads: threads,
 		},
 	});
+	const synthesizer = new Synthesizer(tts, speed);
 	const models: Models = {
 		vad: await Vad.load(vadPath),
 		detector: await TurnDetector.load(
 			path.join(turnDirectory, "smart-turn-v3.2-gpu.onnx"),
 		),
 		asr: new Recognizer(recognizer),
-		tts: new Synthesizer(tts, speed),
+		tts: synthesizer,
+		speech: synthesizer,
 	};
 	// The first synthesis is slow, so it happens here rather than before the
 	// first spoken word.
