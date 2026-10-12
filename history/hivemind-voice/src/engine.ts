@@ -14,8 +14,10 @@ import { Windows } from "./windows.ts";
 export type FromEngine =
 	// The user started speaking; the voice is paused.
 	| { type: "speaking" }
-	// The line being spoken, as it changes, and null once none is.
-	| { type: "line"; text: string | null }
+	// The line being spoken, as it changes, and the message it is of, and
+	// null once none is.
+	| { type: "line"; text: string; message: string | null }
+	| { type: "line"; text: null }
 	// While they speak: the turn so far, each replacing the last. The `turn` that follows is final.
 	| { type: "partial"; text: string }
 	// Before a turn that cut a message: what of it was played.
@@ -50,6 +52,9 @@ export type ToEngine =
 	| { type: "end"; message: string }
 	// Drops everything not yet played.
 	| { type: "stop" }
+	// Drops a message, what of it plays and what is to come, and plays on
+	// with what follows it.
+	| { type: "drop"; message: string }
 	// Ends the turn in progress now, as if the user had paused: a `turn` or `listening` follows.
 	| { type: "finish" }
 	// Starts or stops listening to the microphone, stopped at first.
@@ -135,8 +140,10 @@ export class Engine {
 		patience = defaultPatience,
 	) {
 		this.models = models;
-		this.speaker = new Speaker(player, models.speech, trace, (text) =>
-			this.send({ type: "line", text }),
+		this.speaker = new Speaker(player, models.speech, trace, (line) =>
+			this.send(
+				line ? { type: "line", ...line } : { type: "line", text: null },
+			),
 		);
 		this.send = (message) => {
 			trace.event("engine.sent", message);
@@ -228,7 +235,7 @@ export class Engine {
 					this.messages.set(request.message, sentences);
 				}
 				for (const sentence of sentences.add(request.text))
-					this.speaker.say(sentence);
+					this.speaker.say(sentence, { message: request.message });
 				return;
 			}
 			case "end": {
@@ -236,7 +243,8 @@ export class Engine {
 				this.current = request.message;
 				const rest = this.messages.get(request.message) ?? new Sentences();
 				this.messages.delete(request.message);
-				for (const sentence of rest.flush()) this.speaker.say(sentence);
+				for (const sentence of rest.flush())
+					this.speaker.say(sentence, { message: request.message });
 				return;
 			}
 			case "listen": {
@@ -266,6 +274,11 @@ export class Engine {
 			case "stop":
 				this.speaker.stop();
 				this.dropMessages();
+				return;
+			case "drop":
+				this.speaker.drop(request.message);
+				if (this.messages.delete(request.message))
+					this.cut.add(request.message);
 				return;
 			case "transcribe":
 				// Apart from the requests, which a long transcription would hold up.

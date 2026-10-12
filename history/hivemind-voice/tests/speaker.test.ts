@@ -43,3 +43,34 @@ test("a line plays as its pieces come, and is heard once all played", async () =
 		cut: true,
 	});
 });
+
+test("a dropped message stops at once, and the lines behind it play on", async () => {
+	const played: string[] = [];
+	const player = new RemotePlayer((command) =>
+		played.push(
+			command.type === "play" ? `play ${command.samples.length}` : command.type,
+		),
+	);
+	const speech = twoPieces();
+	const lines: (string | null)[] = [];
+	const speaker = new Speaker(player, speech, new Trace(), (line) =>
+		lines.push(line && `${line.message}: ${line.text}`),
+	);
+	speaker.say("one", { message: "1" });
+	speaker.say("three", { message: "2" });
+	speaker.say("two", { message: "1" }); // behind the other message
+	await tick();
+	speech.more();
+	await tick();
+	assert.deepEqual(played, ["play 100", "play 100", "play 100"]);
+	speaker.drop("1");
+	// What came of the other message is handed to the player again.
+	assert.deepEqual(played.slice(3), ["stop", "play 100"]);
+	speech.more();
+	await tick();
+	await tick();
+	assert.deepEqual(played.slice(5), ["play 100"]); // nothing of "two"
+	player.report(1, 200);
+	assert.deepEqual(lines, ["1: one", "2: three", null]);
+	assert.deepEqual(speaker.stop(), { heard: "three", cut: false });
+});
