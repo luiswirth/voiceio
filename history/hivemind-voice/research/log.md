@@ -227,3 +227,20 @@ The differences go both ways and are the recognizer's: "maxwell gp" for "maxw", 
 Offline, joining windows of 12 s with 5 s of overlap differs from transcribing each turn whole in 0 to 10% of the words; windows of 8 s with 1.5 s of overlap, cut between words, in up to 27%.
 
 `research/long-turn.ts`: the turn arrives 0.48 s after its end with pauses of 0.1 s (0.86 s before), 0.27 s with pauses of 0.5 s (0.11 s before); partial lag median 0.46 s.
+
+## 2026-10-12: Speech as a second rendering
+
+The voice speaks speech as rendered to words, beside the screen's rendering, from the same tokenizers (impl `src/web/spoken.ts`, `markup.ts`); the decisions are in Hivemind's design, section Voice.
+Math is read by Speech Rule Engine 4.1.4, ClearSpeak, from Typst's MathML, with the readings `math-speech.ts` adjusts, tuned on about 90 expressions of the hive's fields.
+MathSpeak was compared and reads structure ("StartFrac", "Sup"), not for listening.
+Readings still off: `H^(p+1)` as "H of p plus 1", `binom(n, k)` as a column matrix, `A^2` as "A 2" (a superscript on a capital is read as an index), `overline(z)` as "z" (Typst's HTML export drops the bar).
+
+## 2026-10-12: Open at the end of this round
+
+- Steady volume on iOS: the page holds play-and-record while voice is in use (impl baba2fe); the user has not tested it on the phone yet.
+- Slow final transcription after long turns, reported again after the overlapping windows: not looked into.
+- ElevenLabs pacing tags: a proposal from the user's side, not looked into.
+- Alt text and the spoken rendering were not heard in real audio, and the skip button and the alt markup on the screen not seen in a browser.
+- The echo doubt (a turn begun within 1 s of the mic opening, while the speaker plays) is untested on a device.
+- Hotword biasing with the conversation's terms: sherpa-onnx hotwords need modified_beam_search; not looked into.
+- A page reload loses audio not yet covered.
