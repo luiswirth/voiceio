@@ -136,6 +136,14 @@ export class Synthesizer {
 		const audio = await this.tts.generateAsync({ text, sid, speed });
 		return audio.samples;
 	}
+
+	// In one piece.
+	async stream(
+		text: string,
+		piece: (samples: Float32Array) => void,
+	): Promise<void> {
+		piece(await this.synthesize(text));
+	}
 }
 
 export type Models = {

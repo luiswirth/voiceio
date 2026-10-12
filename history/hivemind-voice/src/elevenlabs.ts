@@ -31,9 +31,18 @@ const silence = 5_000;
 // spent characters cost no time on every line.
 const cooldown = 60_000;
 
+// How much a line's first piece holds, at least, so that the pieces after it
+// come before it is played, over a network that delays some: 0.2 s, which
+// comes about 30 ms after the line's first audio.
+const lead = 4800;
+
 type Line = {
-	chunks: Buffer[];
-	done: (samples: Float32Array) => void;
+	piece: (samples: Float32Array) => void;
+	// Audio not handed on yet: an odd byte, or, before the first piece, all
+	// of it until it holds `lead`.
+	held: Buffer;
+	started: boolean;
+	done: () => void;
 	failed: (error: Error) => void;
 	timer: NodeJS.Timeout;
 };
@@ -74,11 +83,22 @@ class Connection {
 		this.heartbeat.unref();
 	}
 
-	async speak(text: string): Promise<Float32Array> {
+	// Speaks a line, handing its samples to `piece` as they come.
+	async speak(
+		text: string,
+		piece: (samples: Float32Array) => void,
+	): Promise<void> {
 		await this.opened;
 		this.lastUsed = Date.now();
 		return new Promise((done, failed) => {
-			this.line = { chunks: [], done, failed, timer: this.timer() };
+			this.line = {
+				piece,
+				held: Buffer.alloc(0),
+				started: false,
+				done,
+				failed,
+				timer: this.timer(),
+			};
 			this.socket.send(
 				JSON.stringify({
 					inputs: [{ text, voice_id: this.voice }],
@@ -116,11 +136,24 @@ class Connection {
 		if (line === null) return;
 		clearTimeout(line.timer);
 		line.timer = this.timer();
-		if (message.audio) line.chunks.push(Buffer.from(message.audio, "base64"));
-		if (message.is_final_audio_for_turn) {
+		const final = message.is_final_audio_for_turn === true;
+		if (message.audio)
+			line.held = Buffer.concat([
+				line.held,
+				Buffer.from(message.audio, "base64"),
+			]);
+		if (line.started || final || line.held.length >= 2 * lead) {
+			const whole = line.held.length - (line.held.length % 2);
+			if (whole > 0) {
+				line.started = true;
+				line.piece(pcm(line.held.subarray(0, whole)));
+				line.held = line.held.subarray(whole);
+			}
+		}
+		if (final) {
 			clearTimeout(line.timer);
 			this.line = null;
-			line.done(pcm(Buffer.concat(line.chunks)));
+			line.done();
 		}
 	}
 
@@ -161,23 +194,32 @@ export class ElevenLabs implements Speech {
 		this.connect();
 	}
 
-	synthesize(text: string): Promise<Float32Array> {
-		const samples = this.last.then(() => this.speak(text));
-		this.last = samples.catch(() => {});
-		return samples;
+	stream(text: string, piece: (samples: Float32Array) => void): Promise<void> {
+		const spoken = this.last.then(() => this.speak(text, piece));
+		this.last = spoken.catch(() => {});
+		return spoken;
 	}
 
-	private async speak(text: string): Promise<Float32Array> {
+	private async speak(
+		text: string,
+		piece: (samples: Float32Array) => void,
+	): Promise<void> {
 		if (Date.now() - this.failedAt < cooldown)
-			return this.fallback.synthesize(text);
+			return this.fallback.stream(text, piece);
+		let started = false;
 		try {
-			return await this.connect().speak(text);
+			return await this.connect().speak(text, (samples) => {
+				started = true;
+				piece(samples);
+			});
 		} catch (error) {
 			this.failedAt = Date.now();
+			// A line cut off, the fallback would start over.
+			if (started) throw error;
 			log(
 				`ElevenLabs failed, ${(error as Error).message}; speaking with the fallback`,
 			);
-			return this.fallback.synthesize(text);
+			return this.fallback.stream(text, piece);
 		}
 	}
 

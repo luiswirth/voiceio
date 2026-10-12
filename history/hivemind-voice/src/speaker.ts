@@ -1,14 +1,20 @@
 import { type Player, speechRate } from "./audio.ts";
 import { log, type Trace } from "./trace.ts";
 
-// What speaks a line: its samples, at `speechRate`.
+// What speaks a line: it hands the line's samples, at `speechRate`, to
+// `piece` as they come, in one piece or several, and returns once all came.
 export interface Speech {
-	synthesize(text: string): Promise<Float32Array>;
+	stream(text: string, piece: (samples: Float32Array) => void): Promise<void>;
 }
 
 type Line = {
 	text: string;
+	// The samples handed to the player so far, and how many of their pieces
+	// are not played yet.
 	frames: number;
+	unplayed: number;
+	// Whether all its pieces were handed to the player.
+	complete: boolean;
 	start: number;
 	// Whether it belongs to the reply, as opposed to a cue of the voice.
 	isReply: boolean;
@@ -43,42 +49,70 @@ export class Speaker {
 		this.synthesis = (async () => {
 			await previous;
 			if (generation !== this.generation) return;
+			const began = this.trace.now;
+			let line: Line | null = null;
 			try {
-				const began = this.trace.now;
-				const samples = await this.tts.synthesize(text);
-				this.trace.event("line.synthesized", {
-					text,
-					reply: isReply,
-					seconds: samples.length / speechRate,
-					took: this.trace.now - began,
+				await this.tts.stream(text, (samples) => {
+					if (generation !== this.generation || samples.length === 0) return;
+					line ??= this.begin(text, isReply, began);
+					this.enqueue(line, samples, generation);
 				});
-				this.enqueue(text, samples, isReply, generation);
 			} catch (error) {
 				log(`speech synthesis failed: ${error}`);
-				if (isReply && generation === this.generation) this.unheard -= 1;
 			}
+			if (generation !== this.generation) return;
+			const done = line as Line | null;
+			this.trace.event("line.synthesized", {
+				text,
+				reply: isReply,
+				seconds: (done?.frames ?? 0) / speechRate,
+				took: this.trace.now - began,
+			});
+			if (done === null) {
+				if (isReply) this.unheard -= 1;
+				return;
+			}
+			done.complete = true;
+			if (done.unplayed === 0) this.finished(done);
 		})();
 	}
 
-	private enqueue(
-		text: string,
-		samples: Float32Array,
-		isReply: boolean,
-		generation: number,
-	): void {
-		if (generation !== this.generation || samples.length === 0) return;
-		// Queued behind another line, it starts where that one ends.
+	// Queues a line as its first piece comes. Queued behind another line, it
+	// starts where that one ends.
+	private begin(text: string, isReply: boolean, began: number): Line {
 		const last = this.queue.at(-1);
 		const start = last ? last.start + last.frames : this.player.playhead;
-		this.queue.push({ text, frames: samples.length, start, isReply });
-		this.trace.event("line.queued", { text, start });
-		this.player.play(samples, () => this.played(generation));
+		const line: Line = {
+			text,
+			frames: 0,
+			unplayed: 0,
+			complete: false,
+			start,
+			isReply,
+		};
+		this.queue.push(line);
+		this.trace.event("line.queued", {
+			text,
+			start,
+			took: this.trace.now - began,
+		});
+		return line;
 	}
 
-	private played(generation: number): void {
-		if (generation !== this.generation) return;
-		const line = this.queue.shift();
-		if (line?.isReply) {
+	private enqueue(line: Line, samples: Float32Array, generation: number): void {
+		line.frames += samples.length;
+		line.unplayed += 1;
+		this.player.play(samples, () => {
+			if (generation !== this.generation) return;
+			line.unplayed -= 1;
+			if (line.complete && line.unplayed === 0) this.finished(line);
+		});
+	}
+
+	// A line all played back.
+	private finished(line: Line): void {
+		this.queue.shift();
+		if (line.isReply) {
 			this.heard.push(line.text);
 			this.unheard -= 1;
 		}
@@ -114,6 +148,7 @@ export class Speaker {
 		const parts = [...this.heard];
 		const line = this.queue[0];
 		if (line?.isReply) {
+			// Of a line still coming, it is the fraction of what came, too much.
 			const fraction = (this.player.playhead - line.start) / line.frames;
 			const words = line.text.split(" ").filter((word) => word !== "");
 			const count = Math.floor(fraction * words.length);
