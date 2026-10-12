@@ -54,8 +54,13 @@ export class Sentences {
 const newline = /[\n\r\v\f\u0085\u2028\u2029]/;
 const whitespace = /\s/;
 
-// Drops markup that would be read aloud literally.
+// Drops markup that would be read aloud literally: emphasis, headings,
+// code, and the markup of addressing, `@name` and `@cc:name`, of which the
+// name is read. An address in an email is no markup.
 function clean(text: string): string[] {
-	const spoken = text.replace(/[*#`]/g, "").trim();
+	const spoken = text
+		.replace(/[*#`]/g, "")
+		.replace(/(?<![\w.])\\?@(?:cc:)?(?=\w)/g, "")
+		.trim();
 	return spoken === "" ? [] : [spoken];
 }
