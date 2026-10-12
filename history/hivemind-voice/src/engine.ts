@@ -24,7 +24,8 @@ export type FromEngine =
 	| { type: "heard"; message: string; text: string }
 	// A turn that transcribes to words; everything not yet played is dropped.
 	// A turn the engine doubts is the user's comes with why, and drops
-	// nothing: too faint to be their voice, or hesitations alone.
+	// nothing: too faint to be their voice, hesitations alone, or begun while
+	// the echo canceller was still cold.
 	| { type: "turn"; text: string; doubt?: Doubt }
 	// A turn that does not; the voice resumes.
 	| { type: "listening" }
@@ -42,7 +43,7 @@ export type FromEngine =
 	| { type: "transcript"; id: string; error: string };
 
 // Why the engine doubts a turn.
-export type Doubt = "faint" | "hesitation";
+export type Doubt = "faint" | "hesitation" | "echo";
 
 // From the client.
 export type ToEngine =
@@ -80,6 +81,10 @@ const shortest = listenRate;
 // with the gain control a browser applies to the microphone, and -35
 // within 0.25 s; echo stayed under -42.
 const faintest = -35;
+// How long after the microphone opens a turn begun while the speaker plays
+// is doubted: the browser's echo canceller starts cold with each microphone,
+// and lets the speaker's voice through until it has adapted.
+const cold = listenRate;
 // How much covered audio is reported at once, at least, between turns.
 const reporting = listenRate;
 
@@ -107,6 +112,11 @@ export class Engine {
 	// What the microphone heard just before the turn in progress, or of it.
 	private readonly audio = new Samples();
 	private speaking = false;
+	// Where the microphone's audio begins since listening started, once heard,
+	// and whether the turn in progress began within `cold` of it, while the
+	// speaker played.
+	private opened: number | null = null;
+	private early = false;
 	// Whether the turn in progress was told to the client, the voice paused
 	// for it: at once, unless the speaker plays, then once it is loud enough.
 	private announced = false;
@@ -192,6 +202,7 @@ export class Engine {
 		const accepted = this.accept(samples, at);
 		if (accepted === null) return;
 		const { epoch, position } = accepted;
+		this.opened ??= position;
 		// A turn ended early starts a fresh listener too.
 		if (epoch !== this.heardEpoch) {
 			this.heardEpoch = epoch;
@@ -199,7 +210,7 @@ export class Engine {
 			this.base = position;
 		}
 		for (const event of await this.listener.feed(samples)) {
-			if (event.kind === "started") await this.userStarted(epoch);
+			if (event.kind === "started") await this.userStarted(epoch, position);
 			else if (!(await this.userEnded(event, epoch))) return;
 		}
 		if (epoch === this.epoch) {
@@ -251,6 +262,7 @@ export class Engine {
 				this.trace.event("listen", { on: request.on, why: request.why });
 				if (request.on !== this.listening) {
 					this.listening = request.on;
+					this.opened = null;
 					if (!request.on) {
 						await this.finish();
 						// Listening again starts a new stretch, with no turn left open.
@@ -380,9 +392,11 @@ export class Engine {
 		this.send({ type: "partial", text });
 	}
 
-	private async userStarted(epoch: number): Promise<void> {
+	private async userStarted(epoch: number, position: number): Promise<void> {
 		if (epoch !== this.epoch) return;
 		this.speaking = true;
+		this.early =
+			this.speaker.busy && position - (this.opened ?? position) < cold;
 		this.announced = false;
 		this.transcribed = 0;
 		this.windows = this.newWindows();
@@ -501,6 +515,7 @@ export class Engine {
 			return true;
 		}
 		if (hesitation(text)) doubt ??= "hesitation";
+		if (this.early) doubt ??= "echo";
 		if (doubt !== undefined) {
 			this.trace.event("turn.doubted", { doubt, level });
 			this.speaker.resume();

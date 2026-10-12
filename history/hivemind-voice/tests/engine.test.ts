@@ -143,6 +143,29 @@ test("while the speaker plays, a faint turn is none, and a loud one is told", {
 	);
 });
 
+test("while the speaker plays, a turn begun as the microphone opens is doubted", {
+	skip,
+}, async () => {
+	if (models === null) throw new Error("no models");
+	const sent: FromEngine[] = [];
+	// A speaker that never finishes a line.
+	let started = () => {};
+	const playing: Player = { ...player, play: () => started() };
+	const engine = new Engine(models, playing, (message) => sent.push(message));
+	const play = new Promise<void>((resolve) => {
+		started = resolve;
+	});
+	await engine.receive({ type: "say", message: "1", text: "Go on." });
+	await engine.receive({ type: "end", message: "1" });
+	await play;
+	await engine.receive({ type: "listen", on: true });
+	await hear(engine, concat([await speech("Okay."), silence(4)]), 0);
+	assert.deepEqual(
+		sent.find(({ type }) => type === "turn"),
+		{ type: "turn", text: "Okay.", doubt: "echo" },
+	);
+});
+
 test("transcribe answers apart from listening", { skip }, async () => {
 	const { engine, sent } = await listening();
 	await engine.receive({
