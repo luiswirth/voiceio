@@ -35,11 +35,20 @@ export class Speaker {
 	private synthesis: Promise<void> | null = null;
 	// Bumped by `stop`, so that work started before it is dropped.
 	private generation = 0;
+	// Told the text of the line at the head of the queue, the one being
+	// played, whenever it changes, and null once none is.
+	private readonly playing: (text: string | null) => void;
 
-	constructor(player: Player, tts: Speech, trace: Trace) {
+	constructor(
+		player: Player,
+		tts: Speech,
+		trace: Trace,
+		playing: (text: string | null) => void = () => {},
+	) {
 		this.player = player;
 		this.tts = tts;
 		this.trace = trace;
+		this.playing = playing;
 	}
 
 	say(text: string, isReply = true): void {
@@ -91,6 +100,7 @@ export class Speaker {
 			isReply,
 		};
 		this.queue.push(line);
+		if (this.queue.length === 1) this.playing(text);
 		this.trace.event("line.queued", {
 			text,
 			start,
@@ -112,6 +122,7 @@ export class Speaker {
 	// A line all played back.
 	private finished(line: Line): void {
 		this.queue.shift();
+		this.playing(this.queue[0]?.text ?? null);
 		if (line.isReply) {
 			this.heard.push(line.text);
 			this.unheard -= 1;
@@ -119,7 +130,7 @@ export class Speaker {
 	}
 
 	// Whether something handed to the player is not played yet.
-	get playing(): boolean {
+	get busy(): boolean {
 		return this.queue.length > 0;
 	}
 
@@ -156,6 +167,7 @@ export class Speaker {
 		}
 		this.generation += 1;
 		this.synthesis = null;
+		if (this.queue.length > 0) this.playing(null);
 		this.queue = [];
 		this.heard = [];
 		this.unheard = 0;

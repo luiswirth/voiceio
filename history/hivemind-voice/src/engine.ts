@@ -13,6 +13,8 @@ import { log, Trace } from "./trace.ts";
 export type FromEngine =
 	// The user started speaking; the voice is paused.
 	| { type: "speaking" }
+	// The line being spoken, as it changes, and null once none is.
+	| { type: "line"; text: string | null }
 	// While they speak: the turn so far, each replacing the last. The `turn` that follows is final.
 	| { type: "partial"; text: string }
 	// Before a turn that cut a message: what of it was played.
@@ -164,7 +166,9 @@ export class Engine {
 		patience = defaultPatience,
 	) {
 		this.models = models;
-		this.speaker = new Speaker(player, models.speech, trace);
+		this.speaker = new Speaker(player, models.speech, trace, (text) =>
+			this.send({ type: "line", text }),
+		);
 		this.send = (message) => {
 			trace.event("engine.sent", message);
 			send(message);
@@ -402,7 +406,7 @@ export class Engine {
 		this.pieces = noPieces();
 		this.settled = { text: "", audio: 0 };
 		this.cutTo = 0;
-		if (!this.speaker.playing) this.announce();
+		if (!this.speaker.busy) this.announce();
 	}
 
 	// Tells the turn in progress, once the latest audio is loud enough.
