@@ -1,6 +1,7 @@
 import { listenRate, Samples } from "./audio.ts";
+import type { Models } from "./engine.ts";
 import type { Trace } from "./trace.ts";
-import { closingSilences, type TurnDetector } from "./turn-detector.ts";
+import { closingSilences } from "./turn-detector.ts";
 import { Vad, type VadConfig, type VadState, vadConfig } from "./vad.ts";
 
 // How patient turn detection is.
@@ -31,8 +32,8 @@ const gap = Math.floor(0.3 * listenRate);
 // the pauses, and through each pause the turn detector judges whether the
 // turn is over, as `patience` sets out.
 export class Listener {
-	private readonly vad: Vad;
-	private readonly detector: TurnDetector;
+	private readonly vad: Models["vad"];
+	private readonly detector: Models["detector"];
 	private readonly patience: Patience;
 	private readonly trace: Trace;
 	private readonly config: VadConfig = { ...vadConfig, minSilence: pause };
@@ -54,8 +55,8 @@ export class Listener {
 	private announced = false;
 
 	constructor(
-		vad: Vad,
-		detector: TurnDetector,
+		vad: Models["vad"],
+		detector: Models["detector"],
 		patience: Patience,
 		trace: Trace,
 	) {
@@ -123,12 +124,6 @@ export class Listener {
 	// before is in the turns it ended, or silence.
 	get kept(): number {
 		return this.offset;
-	}
-
-	// Where the user's speech last ended, as `heard` counts, while they are
-	// silent in a turn.
-	get paused(): number | null {
-		return this.start === null ? null : this.silence;
 	}
 
 	// The absolute position just past the last sample fed.

@@ -102,7 +102,8 @@ export type VadResult = {
 	probability: number;
 };
 
-function step(
+// Takes the probability of speech in the chunk after `previous`.
+export function step(
 	probability: number,
 	previous: VadState,
 	config: VadConfig,

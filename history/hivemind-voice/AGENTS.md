@@ -10,17 +10,17 @@ Hivemind's design, section "Voice" (`project/design.md`), holds the decisions it
   It touches no audio device: the client owns the microphone and the speaker.
 - It knows nothing of Hivemind:
   Hivemind uses it as a library, so that it can be researched in isolation, without a hive.
-- Its models need not run locally:
-  It hears with local models, on the CPU.
-  It speaks with ElevenLabs where it has a key for it, and with the local synthesizer otherwise,
-  which also speaks whatever ElevenLabs cannot, such as once the plan's characters are spent.
-  Tests and research speak with the local synthesizer only, so that they spend no characters.
+- It hears and speaks with ElevenLabs, and no local model does the same, so that it stays lean:
+  Scribe v2 Realtime hears, Eleven v4 Turbo speaks, and there is no fallback.
+  Only voice activity and turn detection run locally, on the CPU,
+  since they decide when a transcript is committed and when the user cuts in.
+- While listening, it streams the whole microphone to Scribe, silence included,
+  so that words, which cutting in waits for, come soon after the user starts.
+- Tests spend nothing: they fake the models, and reach no ElevenLabs server.
 
 ## Research
 
-- `research/` holds the experience the work aims for, and the log of what was tried.
-- `scenarios/` holds the staged conversations it is measured on.
-  Each run leaves its output in `runs/`, which stays out of git.
+- `research/` holds the experience the work aims for, the log of what was tried, and the replay of recordings, which spends Scribe credits.
 - Real use is recorded only where the user opts in, with the web program's `--record`:
   While the mic is on, the microphone's whole stream, silence included, and what the speaker played,
   as FLAC with the engine's trace, in the hive's state directory.

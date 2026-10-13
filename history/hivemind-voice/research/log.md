@@ -244,3 +244,18 @@ Readings still off: `H^(p+1)` as "H of p plus 1", `binom(n, k)` as a column matr
 - The echo doubt (a turn begun within 1 s of the mic opening, while the speaker plays) is untested on a device.
 - Hotword biasing with the conversation's terms: sherpa-onnx hotwords need modified_beam_search; not looked into.
 - A page reload loses audio not yet covered.
+
+## 2026-10-14: Scribe v2 Realtime hears, and nothing runs locally but the turn
+
+The user decided: speech-to-text moves to ElevenLabs' Scribe v2 Realtime, and Parakeet and Kokoro go, with no fallback, so that the voice stays lean.
+Silero VAD and Smart Turn stay: they decide when a transcript is committed and when the user cuts in.
+The staged scenarios went with Kokoro, which spoke the user's side; git history keeps them.
+
+- Cost: Scribe spent 39 credits on 16.5 s of audio, about 140 a minute; the Starter plan holds 40k a month, shared with speech output.
+- The user chose to stream the whole microphone while the mic is on, over streaming only turns:
+  a session's first partial comes about 1.7 s after speech starts while the server buffers its first 2 s, against about 0.7 s on a session already streaming.
+- A commit settles in 0.2 to 0.3 s, also after a 16 s turn. A commit with less than 0.3 s of audio since the last is refused, and closes the session.
+- Partial transcripts of a segment can arrive after its commit.
+- Scribe detects the language: at a turn's onset, "So" came out as "Алло!" and "Э-э-э...".
+- Barge-in waits for words, so that a noise cuts in on nothing: replayed with the speaker playing, the voice paused 0.7 s after the user started.
+- A turn the listener takes back (its onset heard too early) is not committed, and the next turn starts where it did: committing it lost the turn's first word.

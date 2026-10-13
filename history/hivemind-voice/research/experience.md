@@ -46,11 +46,3 @@ So a threshold on cut-offs outranks every threshold on latency.
 
 - Replies are short, as `voice-prompt.md` asks.
 - The first sentence is short, so the first audio comes early.
-
-## Known gap between the rig and the user
-
-- Kokoro speaks the user's side, and Parakeet recognizes Kokoro more easily than a human,
-  so recognition looks better in the rig than it is.
-- Kokoro's prosody at a staged pause is not a human's mid-thought prosody,
-  so Smart Turn's verdicts on staged pauses are an approximation.
-- The user speaks German too, and Kokoro has no German voice, so the rig speaks English only.

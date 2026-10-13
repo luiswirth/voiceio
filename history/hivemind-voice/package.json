@@ -10,7 +10,6 @@
 		"typescript": "^7.0.2"
 	},
 	"dependencies": {
-		"onnxruntime-node": "^1.30.0",
-		"sherpa-onnx-node": "^1.13.8"
+		"onnxruntime-node": "^1.30.0"
 	}
 }

@@ -10,9 +10,11 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { listenRate, type Player } from "../src/audio.ts";
+import { listenRate, type Player, speechRate } from "../src/audio.ts";
+import { elevenLabsKey } from "../src/elevenlabs.ts";
 import { Engine } from "../src/engine.ts";
 import { loadModels } from "../src/models.ts";
+import { Scribe } from "../src/scribe.ts";
 import { Trace } from "../src/trace.ts";
 
 const args = process.argv.slice(2);
@@ -58,7 +60,18 @@ const player: Player = {
 	resume: () => {},
 	stop: () => {},
 };
-const models = await loadModels();
+// Scribe hears the recording, and spends credits: about 140 a minute of audio.
+const key = elevenLabsKey();
+if (key === null) throw new Error("no ElevenLabs key");
+const models = {
+	...(await loadModels()),
+	transcriber: new Scribe(key),
+	// A second of silence for each line, which `player` plays or not.
+	speech: {
+		stream: async (_text: string, piece: (samples: Float32Array) => void) =>
+			piece(new Float32Array(speechRate)),
+	},
+};
 const files = fs
 	.readdirSync(directory)
 	.filter((file) => /^mic-\d+\.flac$/.test(file))

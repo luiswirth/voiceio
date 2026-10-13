@@ -4,11 +4,39 @@ import {
 	Listener,
 	type Patience,
 } from "./listener.ts";
-import type { Models } from "./models.ts";
 import { Sentences } from "./sentences.ts";
-import { Speaker } from "./speaker.ts";
+import { Speaker, type Speech } from "./speaker.ts";
 import { log, Trace } from "./trace.ts";
-import { Windows } from "./windows.ts";
+import type { TurnDetector } from "./turn-detector.ts";
+import type { Vad } from "./vad.ts";
+
+// What the engine hears and speaks with.
+export type Models = {
+	vad: Pick<Vad, "initialState" | "process">;
+	detector: Pick<TurnDetector, "probability">;
+	transcriber: Transcriber;
+	speech: Speech;
+};
+
+// Hears the user's speech.
+export interface Transcriber {
+	// A stretch of listening, whose audio streams in. Partial transcripts of
+	// what it heard since the last commit go to `partial`.
+	listen(partial: (text: string) => void): Transcription;
+	// Transcribes audio in one piece.
+	transcribe(samples: Float32Array): Promise<string>;
+}
+
+export interface Transcription {
+	// How much audio it heard.
+	readonly heard: number;
+	hear(samples: Float32Array): void;
+	// The words it heard from `from`, as `heard` counts, up to now, once
+	// settled.
+	commit(from: number): Promise<string>;
+	// Ends it, once the commits waiting are answered.
+	close(): void;
+}
 
 // To the client.
 export type FromEngine =
@@ -68,16 +96,13 @@ export type ToEngine =
 	// listening missed: a `transcript` with the id answers.
 	| { type: "transcribe"; id: string; samples: Float32Array };
 
-// Audio kept before a turn starts, since speech starts before the VAD marks it.
+// Audio a turn holds before the VAD marks it, since speech starts before.
 const preroll = listenRate / 2;
-// New audio between partial transcripts, and the least a turn needs for one.
-const interval = (listenRate * 7) / 10;
-const shortest = listenRate;
 // The level, in dBFS, that the loudest 100 ms of a turn must reach to be
 // the user's for sure: fainter sound may be the speaker's echo left over
 // after echo cancellation, or a distant voice, whatever the recognizer
-// makes of it. While the speaker plays, fainter sound starts no turn; else
-// the turn is doubted. In real use, the user's turns reach about -13 dBFS,
+// makes of it. While the speaker plays, fainter sound cuts in on nothing;
+// else the turn is doubted. In real use, the user's turns reach about -13 dBFS,
 // with the gain control a browser applies to the microphone, and -35
 // within 0.25 s; echo stayed under -42.
 const faintest = -35;
@@ -118,13 +143,21 @@ export class Engine {
 	private opened: number | null = null;
 	private early = false;
 	// Whether the turn in progress was told to the client, the voice paused
-	// for it: at once, unless the speaker plays, then once it is loud enough.
+	// for it: at once, unless the speaker plays, then once it is loud enough
+	// and the transcriber heard words in it, so that a noise cuts in on
+	// nothing.
 	private announced = false;
-	// How much of the turn's audio the last partial transcript covered.
-	private transcribed = 0;
-	private partial: Promise<void> | null = null;
-	private windows: Windows = this.newWindows();
-	// Bumped as each turn ends, so that a late partial is dropped.
+	private loud = false;
+	private worded = false;
+	// The loudest 100 ms of the turn in progress, in dBFS.
+	private level = -Infinity;
+	// The stretch's audio as the transcriber hears it, and where in it the
+	// turn in progress starts.
+	private transcription: Transcription | null = null;
+	private from = 0;
+	// Where a turn taken back started, uncommitted.
+	private carried: number | null = null;
+	// Bumped as each turn ends.
 	private turns = 0;
 	private listening = false;
 	// Bumped each time a turn is ended early and each time listening stops,
@@ -183,10 +216,6 @@ export class Engine {
 		return this.microphone;
 	}
 
-	private newWindows(): Windows {
-		return new Windows((samples) => this.models.asr.words(samples));
-	}
-
 	private newListener(): Listener {
 		return new Listener(
 			this.models.vad,
@@ -213,18 +242,7 @@ export class Engine {
 			if (event.kind === "started") await this.userStarted(epoch, position);
 			else if (!(await this.userEnded(event, epoch))) return;
 		}
-		if (epoch === this.epoch) {
-			this.heardLoud(samples.length);
-			// Windows hold speech: a pause, which may end the turn, waits.
-			const paused = this.listener.paused;
-			if (this.speaking)
-				this.windows.grow(
-					this.audio,
-					paused === null
-						? this.audio.length
-						: this.audio.length - (this.listener.heard - paused),
-				);
-		}
+		if (epoch === this.epoch) this.heardLoud(samples.length);
 		if (epoch === this.epoch && !this.speaking)
 			this.cover(this.base + this.listener.kept, false);
 	}
@@ -270,6 +288,8 @@ export class Engine {
 						else {
 							if (this.stretch !== null) this.cover(this.stretch.next, true);
 							this.stretch = null;
+							this.transcription?.close();
+							this.transcription = null;
 							this.epoch += 1;
 							this.audio.clear();
 						}
@@ -301,7 +321,7 @@ export class Engine {
 
 	private async transcribe(id: string, samples: Float32Array): Promise<void> {
 		try {
-			const text = await this.models.asr.transcribe(samples);
+			const text = await this.models.transcriber.transcribe(samples);
 			this.send({ type: "transcript", id, text });
 		} catch (error) {
 			this.send({ type: "transcript", id, error: String(error) });
@@ -322,7 +342,8 @@ export class Engine {
 		const stretch = this.stretch as Stretch | null;
 		if (stretch !== null) stretch.next = position + samples.length;
 		this.audio.push(samples);
-		this.schedulePartial();
+		if (!this.speaking) this.audio.keep(Math.min(this.audio.length, preroll));
+		this.transcription?.hear(samples);
 		return { epoch: this.epoch, position };
 	}
 
@@ -341,6 +362,12 @@ export class Engine {
 			position === null
 				? null
 				: { from: position, next: position, covered: position };
+		this.transcription?.close();
+		this.carried = null;
+		this.transcription =
+			position === null
+				? null
+				: this.models.transcriber.listen((text) => this.heardPartial(text));
 		if (position !== null)
 			this.send({ type: "covered", from: position, to: position });
 	}
@@ -357,39 +384,12 @@ export class Engine {
 		this.send({ type: "covered", from: stretch.from, to: covered });
 	}
 
-	private schedulePartial(): void {
-		if (!this.speaking) {
-			this.audio.keep(Math.min(this.audio.length, preroll));
-			return;
-		}
-		if (
-			this.partial ||
-			this.audio.length < shortest ||
-			this.audio.length - this.transcribed < interval
-		)
-			return;
-		this.transcribed = this.audio.length;
-		const turn = this.turns;
-		this.partial = this.transcribePartially(
-			this.windows.partial(this.audio),
-			turn,
-		).finally(() => {
-			this.partial = null;
-		});
-	}
-
-	private async transcribePartially(
-		partial: Promise<string>,
-		turn: number,
-	): Promise<void> {
-		let text: string;
-		try {
-			text = await partial;
-		} catch {
-			return;
-		}
-		if (text === "" || turn !== this.turns || !this.announced) return;
-		this.send({ type: "partial", text });
+	// A partial transcript, of the turn in progress if there is one.
+	private heardPartial(text: string): void {
+		if (!this.speaking) return;
+		if (words(text)) this.worded = true;
+		this.cutIn();
+		if (this.announced) this.send({ type: "partial", text });
 	}
 
 	private async userStarted(epoch: number, position: number): Promise<void> {
@@ -398,16 +398,28 @@ export class Engine {
 		this.early =
 			this.speaker.busy && position - (this.opened ?? position) < cold;
 		this.announced = false;
-		this.transcribed = 0;
-		this.windows = this.newWindows();
+		this.loud = false;
+		this.worded = false;
+		this.level = -Infinity;
+		// The turn's audio holds the preroll and the samples that started it.
+		this.from =
+			this.carried ?? (this.transcription?.heard ?? 0) - this.audio.length;
 		if (!this.speaker.busy) this.announce();
 	}
 
-	// Tells the turn in progress, once the latest audio is loud enough.
+	// Takes the level of the latest audio of the turn in progress.
 	private heardLoud(samples: number): void {
-		if (!this.speaking || this.announced) return;
+		if (!this.speaking) return;
 		const from = Math.max(0, this.audio.length - samples - listenRate / 10);
-		if (loudest(this.audio.view(from)) >= faintest) this.announce();
+		this.level = Math.max(this.level, loudest(this.audio.view(from)));
+		if (this.level >= faintest) this.loud = true;
+		this.cutIn();
+	}
+
+	// Tells the turn in progress, once it is loud and worded.
+	private cutIn(): void {
+		if (this.speaking && !this.announced && this.loud && this.worded)
+			this.announce();
 	}
 
 	private announce(): void {
@@ -422,20 +434,7 @@ export class Engine {
 		epoch: number,
 	): Promise<boolean> {
 		if (epoch !== this.epoch) return true;
-		const windows = this.windows;
-		// Up to where its speech ended, which the trailing silence follows.
-		const end = this.audio.length - (this.listener.heard - ended.end);
-		const rest =
-			ended.turn.length === 0
-				? null
-				: {
-						windows,
-						samples: this.audio
-							.view(windows.next, Math.max(windows.next, end))
-							.slice(),
-						level: windows.started ? 0 : loudest(ended.turn),
-					};
-		if (await this.turnEnded(rest)) return true;
+		if (await this.turnEnded(ended.turn.length > 0)) return true;
 		// Its audio goes back to the client, as audio that reached no stretch.
 		this.restart(this.stretch?.next ?? null);
 		return false;
@@ -450,12 +449,7 @@ export class Engine {
 		this.finishing += 1;
 		let told: boolean;
 		try {
-			const windows = this.windows;
-			told = await this.turnEnded({
-				windows,
-				samples: this.audio.view(windows.next).slice(),
-				level: windows.started ? 0 : loudest(this.audio.view()),
-			});
+			told = await this.turnEnded(true);
 		} finally {
 			this.finishing -= 1;
 		}
@@ -463,44 +457,40 @@ export class Engine {
 		else this.restart(this.stretch?.next ?? null);
 	}
 
-	// Transcribes the rest of the turn after its windows, and tells it, or,
-	// given null, takes back a pause. Returns whether it did: not when
+	// Tells the turn in progress once its words are settled, or, unless it
+	// `ended`, takes back a pause. Returns whether it did: not when
 	// transcription failed.
-	private async turnEnded(
-		rest: {
-			windows: Windows;
-			samples: Float32Array;
-			// The loudest of a turn shorter than a window, which is doubted
-			// if faint, and 0 for one longer.
-			level: number;
-		} | null,
-	): Promise<boolean> {
+	private async turnEnded(ended: boolean): Promise<boolean> {
 		this.speaking = false;
 		this.turns += 1;
 		this.audio.clear();
-		this.windows = this.newWindows();
-		// The recognizer takes one transcription at a time.
-		await this.partial;
-		// A turn too faint to be told, heard while the speaker played.
-		if (!this.announced) {
-			this.trace.event("turn.faint", {
-				level: rest === null ? null : loudest(rest.samples),
-			});
+		// A turn the listener took back, having heard its start too early: a
+		// turn that follows begins where it did, since what it heard may be
+		// that turn's first word.
+		if (!ended) {
+			this.carried ??= this.from;
+			if (this.announced) this.speaker.resume();
 			this.send({ type: "listening" });
 			return true;
 		}
-		// A pause taken back, when the listener heard speech too early.
-		if (rest === null) {
-			this.speaker.resume();
+		// Every other turn is committed, told or not, so that none of it is
+		// heard as part of the next.
+		this.carried = null;
+		const transcript =
+			this.transcription?.commit(this.from) ?? Promise.resolve("");
+		// Too faint to cut in on the speaker.
+		if (!this.announced && !this.loud) {
+			transcript.catch(() => {});
+			this.trace.event("turn.faint", { level: this.level });
 			this.send({ type: "listening" });
 			return true;
 		}
-		const level = rest.level;
+		const level = this.level;
 		let doubt: Doubt | undefined = level < faintest ? "faint" : undefined;
 		const began = this.trace.now;
 		let text: string;
 		try {
-			text = await rest.windows.text(rest.samples);
+			text = await transcript;
 		} catch (error) {
 			log(`transcription failed: ${error}`);
 			this.trace.event("transcript.failed", { error: String(error) });
@@ -509,6 +499,16 @@ export class Engine {
 			return false;
 		}
 		this.trace.event("transcript", { text, took: this.trace.now - began });
+		// A turn too short for a partial transcript cuts in on the speaker
+		// only now, once its words are known.
+		if (!this.announced) {
+			if (!words(text)) {
+				this.trace.event("turn.wordless", { text });
+				this.send({ type: "listening" });
+				return true;
+			}
+			this.announce();
+		}
 		if (text === "") {
 			this.speaker.resume();
 			this.send({ type: "listening" });
@@ -547,4 +547,9 @@ export function hesitation(text: string): boolean {
 		words.length > 0 &&
 		words.every((word) => /^(h+m+|u+h*m*|e+r+m*|a+h+)$/.test(word))
 	);
+}
+
+// Whether the text says something: words that are not hesitations alone.
+function words(text: string): boolean {
+	return /\p{L}/u.test(text) && !hesitation(text);
 }

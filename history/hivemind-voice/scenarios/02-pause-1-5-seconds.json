@@ -1,8 +1,0 @@
-{
-	"steps": [{ "turn": ["I want to check the server and", 1.5, "the logs."] }],
-	"agent": {
-		"delay": 0.8,
-		"rate": 30,
-		"replies": ["Okay, checking the server and its logs now."]
-	}
-}

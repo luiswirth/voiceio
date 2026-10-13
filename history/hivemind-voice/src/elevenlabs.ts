@@ -2,7 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Speech } from "./speaker.ts";
-import { log } from "./trace.ts";
 
 // The ElevenLabs API key: `ELEVENLABS_API_KEY`, or else
 // `~/.config/elevenlabs/api-key`, if either is there.
@@ -27,10 +26,6 @@ const keepAlive = 15_000;
 const linger = 30 * 60_000;
 // How long a line may go without a message from the server before it fails.
 const silence = 5_000;
-// How long after a failure lines go to the fallback, so that an outage or
-// spent characters cost no time on every line.
-const cooldown = 60_000;
-
 // How much a line's first piece holds, at least, so that the pieces after it
 // come before it is played, over a network that delays some: 0.2 s, which
 // comes about 30 ms after the line's first audio.
@@ -167,60 +162,28 @@ class Connection {
 }
 
 // Speaks lines with ElevenLabs' Eleven v4 Turbo, one after the other over
-// one connection, kept open between them. A line it cannot speak, such as
-// once the plan's characters are spent, `fallback` speaks.
+// one connection, kept open between them.
 export class ElevenLabs implements Speech {
 	private readonly key: string;
 	private readonly voice: string;
-	private readonly fallback: Speech;
 	private readonly endpoint: string;
 	private connection: Connection | null = null;
 	// The last line in the chain, which each new one waits for.
 	private last: Promise<unknown> = Promise.resolve();
-	private failedAt = -Infinity;
 
 	// `endpoint` is where the server is, ElevenLabs' own unless given.
-	constructor(
-		key: string,
-		fallback: Speech,
-		voice = defaultElevenLabsVoice,
-		endpoint = server,
-	) {
+	constructor(key: string, voice = defaultElevenLabsVoice, endpoint = server) {
 		this.endpoint = endpoint;
 		this.key = key;
-		this.fallback = fallback;
 		this.voice = voice;
 		// Connecting now spares the first line the wait.
 		this.connect();
 	}
 
 	stream(text: string, piece: (samples: Float32Array) => void): Promise<void> {
-		const spoken = this.last.then(() => this.speak(text, piece));
+		const spoken = this.last.then(() => this.connect().speak(text, piece));
 		this.last = spoken.catch(() => {});
 		return spoken;
-	}
-
-	private async speak(
-		text: string,
-		piece: (samples: Float32Array) => void,
-	): Promise<void> {
-		if (Date.now() - this.failedAt < cooldown)
-			return this.fallback.stream(text, piece);
-		let started = false;
-		try {
-			return await this.connect().speak(text, (samples) => {
-				started = true;
-				piece(samples);
-			});
-		} catch (error) {
-			this.failedAt = Date.now();
-			// A line cut off, the fallback would start over.
-			if (started) throw error;
-			log(
-				`ElevenLabs failed, ${(error as Error).message}; speaking with the fallback`,
-			);
-			return this.fallback.stream(text, piece);
-		}
 	}
 
 	private connect(): Connection {
