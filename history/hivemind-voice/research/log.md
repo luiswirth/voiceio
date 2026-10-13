@@ -259,3 +259,57 @@ The staged scenarios went with Kokoro, which spoke the user's side; git history 
 - Scribe detects the language: at a turn's onset, "So" came out as "Алло!" and "Э-э-э...".
 - Barge-in waits for words, so that a noise cuts in on nothing: replayed with the speaker playing, the voice paused 0.7 s after the user started.
 - A turn the listener takes back (its onset heard too early) is not committed, and the next turn starts where it did: committing it lost the turn's first word.
+
+## 2026-10-14: Turn end on real use
+
+The pauses of the user's real use, all 20 recordings with audio (`research/pauses.ts`, offline, no credits),
+labeled from their traces (`research/policy.py`):
+a pause is a turn's end when a reply started before the user spoke again, and held when the user spoke again within `--wait` and before any reply.
+Of the user's own speech: 120 ends, 81 holds, 23 pauses longer than the wait that every policy ends alike.
+
+Smart Turn misjudges many of the user's finished turns as unfinished, questions as much as statements:
+"Thoughts on that?" 0.02, "Sounds awesome. Thank you for your help and goodbye." 0.01.
+So 23 of 120 ends waited the full 3 s.
+Hearing the closing silence cut to 0.2 s, as Pipecat gives it, makes this worse: 66 of 117 waited.
+
+Change: `--confidence` 0.95 → 0.8.
+The listener run as live on every recording, per policy (settle, confidence: holds cut off, mean end latency from the VAD's end of speech, ends that waited 3 s):
+
+- 0.75, 0.95 (before): 5, 1.46 s, 23 of 120.
+- 0.75, 0.8: 5, 1.28 s, 16.
+- 0.75, 0.5: 5, 1.16 s, 11.
+- 0.5, 0.8: 11, 0.99 s, 13.
+
+Lowering the settle cuts off the user between sentences: he often goes on after 0.6 to 0.8 s, where Smart Turn hears a finished sentence.
+The confidence costs no cut-off on his speech, but only 10 of his holds outlast the settle.
+On Smart Turn's human test clips (`research/clips.ts`, 150 each), unfinished clips cut off 16 → 22 at 0.8, 24 at 0.5; finished clips that waited 6 → 1, 0.
+0.8 is the middle of the two.
+
+Of the 5 holds cut off, at every policy above but the last:
+2 in 2026-10-12T19-51, which sounds like talk not meant for the agent, partly German;
+one after a finished question ("Wanna write up the voice skill?"), one after a finished sentence,
+and one mid-sentence, at a comma, where Smart Turn said 0.98 ("with some reasonable,").
+
+## 2026-10-14: Where the response time goes
+
+`research/latency.py` on tonight's Scribe recordings, medians (10th to 90th percentile):
+
+- Last speech to turn end: 1.39 s (1.23 to 1.75), and 3.56 s for the 9 of 44 turns ended by the wait.
+- Turn end to transcript (Scribe's commit): 0.21 s (0.18 to 0.28).
+- Transcript to the agent's first text: 5.62 s (2.62 to 11.67).
+- First text to its audio handed to the speaker: 0.10 s (0.09 to 0.30).
+
+The agent's share is four fifths.
+The voice layer's own, about 1.7 s, is mostly the settle and the chunks: Smart Turn judges each 256 ms, so a settle of 0.75 s ends a turn 0.92 s after the VAD's end of speech, itself up to 0.35 s after the last word.
+
+## 2026-10-14: Open at the end of this round
+
+- Ending a turn on its text: Scribe's partials are punctuated.
+  Ending a turn after 1.5 s of pause whose partial ends in `.`, `?` or `!`, not after a filler or conjunction, on top of 0.75 and 0.8:
+  ends that waited 16 → 1 of 120, mean end latency 1.28 → 1.06 s, one more hold cut off, the German one ("Hallo.").
+  Measured on partials from the traces, Parakeet's before tonight; Scribe's often lag the speech by more than 0.7 s.
+  It needs the listener to see the engine's partials.
+- Cutting in waits for Scribe's first words: tonight its first worded partial came 1.20 s after speech started (0.66 to 1.65), against 0.3 s in `experience.md`.
+  Tonight the user never spoke over the voice, and three onsets while it played (echo or noise) paused nothing.
+- Judging the pause between chunks, as the onset is, would end turns about 0.13 s sooner on average.
+- Committing to Scribe when the pause starts, rather than when the turn ends, would save the 0.21 s of the commit, if segments cut mid-turn transcribe as well.

@@ -14,7 +14,7 @@ export type Patience = {
 	wait: number;
 };
 
-export const patience: Patience = { settle: 0.75, confidence: 0.95, wait: 3 };
+export const patience: Patience = { settle: 0.75, confidence: 0.8, wait: 3 };
 
 export type ListenerEvent =
 	| { kind: "started" }
