@@ -12,8 +12,8 @@ export function elevenLabsKey(): string | null {
 	return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : null;
 }
 
-// Jessica, a premade voice: "Playful, Bright, Warm", conversational.
-export const defaultElevenLabsVoice = "cgSgspJ2msm6clMCkdW9";
+// Arthur, a library voice: "clear, engaging", an audiobook narrator.
+export const defaultElevenLabsVoice = "C1npRmjB19a6yNkEucvx";
 
 // Eleven v4 Turbo is served only over the dialogue WebSocket. Its PCM comes
 // at `speechRate`, as 16-bit little-endian samples.
