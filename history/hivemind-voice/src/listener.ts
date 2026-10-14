@@ -10,11 +10,19 @@ export type Patience = {
 	settle: number;
 	// How sure the turn detector has to be that the turn is finished.
 	confidence: number;
+	// Seconds a pause lasts before a turn whose words so far sound finished
+	// ends, whatever the turn detector says.
+	textSettle: number;
 	// Seconds of silence that end a turn the turn detector does not.
 	wait: number;
 };
 
-export const patience: Patience = { settle: 0.75, confidence: 0.8, wait: 3 };
+export const patience: Patience = {
+	settle: 0.75,
+	confidence: 0.8,
+	textSettle: 1.5,
+	wait: 3,
+};
 
 export type ListenerEvent =
 	| { kind: "started" }
@@ -53,6 +61,8 @@ export class Listener {
 	// Whether the user's speech was announced by a look ahead, before the
 	// whole chunk that holds it confirmed it.
 	private announced = false;
+	// The words heard of the turn in progress so far.
+	private text = "";
 
 	constructor(
 		vad: Models["vad"],
@@ -120,6 +130,11 @@ export class Listener {
 		return events;
 	}
 
+	// The words heard of the turn in progress so far, as they come.
+	transcribed(text: string): void {
+		if (this.start !== null) this.text = text;
+	}
+
 	// Where the earliest audio it may still put into a turn starts: what came
 	// before is in the turns it ended, or silence.
 	get kept(): number {
@@ -172,11 +187,13 @@ export class Listener {
 		const paused = seconds(now - this.silence);
 		this.trace.event("turn.verdict", { probability, silence: paused });
 		if (
-			paused < this.patience.settle ||
-			probability <= this.patience.confidence
+			paused >= this.patience.settle &&
+			probability > this.patience.confidence
 		)
-			return null;
-		return this.end("complete");
+			return this.end("complete");
+		if (paused >= this.patience.textSettle && finished(this.text))
+			return this.end("text");
+		return null;
 	}
 
 	// The turn's audio up to the absolute sample `to`.
@@ -203,6 +220,7 @@ export class Listener {
 		const turn = this.audio(to);
 		this.start = null;
 		this.silence = null;
+		this.text = "";
 		return { kind: "ended", turn, end: to };
 	}
 
@@ -216,6 +234,30 @@ export class Listener {
 		this.offset += drop;
 	}
 }
+
+// Whether the words sound finished: they end a sentence, and not on a
+// filler or a conjunction, after which the speaker goes on. The turn
+// detector hears only the voice, and the transcriber punctuates by the
+// words.
+export function finished(text: string): boolean {
+	const words = text.trim();
+	if (!/[.?!]["'\u201d\u2019)]*$/u.test(words)) return false;
+	const last = words.toLowerCase().match(/[\p{L}'-]+(?=[^\p{L}]*$)/u)?.[0];
+	return last !== undefined && !trailing.has(last);
+}
+
+// Words a sentence the speaker goes on after may end on.
+const trailing = new Set([
+	"um",
+	"uh",
+	"hmm",
+	"and",
+	"but",
+	"so",
+	"or",
+	"because",
+	"like",
+]);
 
 // The time of a sample, or a span of samples, in seconds.
 function seconds(samples: number): number {

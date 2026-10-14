@@ -290,6 +290,20 @@ Of the 5 holds cut off, at every policy above but the last:
 one after a finished question ("Wanna write up the voice skill?"), one after a finished sentence,
 and one mid-sentence, at a comma, where Smart Turn said 0.98 ("with some reasonable,").
 
+## 2026-10-14: A turn ends on its words too
+
+Scribe's partial transcripts are punctuated, and the user's finished turns that Smart Turn hears as unfinished mostly read finished.
+
+Change: a pause of `textSettle` (1.5 s) ends a turn whose partial transcript so far ends a sentence, with `.`, `?` or `!`, and not on a filler or a conjunction (`turn.end` with reason `text`).
+Weighed on the partials in the traces, Parakeet's before 2026-10-13T22-50, on top of settle 0.75 and confidence 0.8:
+
+- Ends that waited 3 s: 16 → 1 of 120.
+- Mean end latency: 1.28 → 1.06 s.
+- Holds cut off: 5 → 6, the new one "Hallo." in 2026-10-12T19-51.
+- After 1 s instead: 8 cut off, 0.97 s. After 2 s: 5, 1.14 s. Questions alone: 16 → 12 waited.
+
+Scribe's partials often lag the speech by more than 0.7 s, so the text settle cannot be much shorter.
+
 ## 2026-10-14: Where the response time goes
 
 `research/latency.py` on tonight's Scribe recordings, medians (10th to 90th percentile):
@@ -304,11 +318,6 @@ The voice layer's own, about 1.7 s, is mostly the settle and the chunks: Smart T
 
 ## 2026-10-14: Open at the end of this round
 
-- Ending a turn on its text: Scribe's partials are punctuated.
-  Ending a turn after 1.5 s of pause whose partial ends in `.`, `?` or `!`, not after a filler or conjunction, on top of 0.75 and 0.8:
-  ends that waited 16 → 1 of 120, mean end latency 1.28 → 1.06 s, one more hold cut off, the German one ("Hallo.").
-  Measured on partials from the traces, Parakeet's before tonight; Scribe's often lag the speech by more than 0.7 s.
-  It needs the listener to see the engine's partials.
 - Cutting in waits for Scribe's first words: tonight its first worded partial came 1.20 s after speech started (0.66 to 1.65), against 0.3 s in `experience.md`.
   Tonight the user never spoke over the voice, and three onsets while it played (echo or noise) paused nothing.
 - Judging the pause between chunks, as the onset is, would end turns about 0.13 s sooner on average.

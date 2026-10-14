@@ -9,10 +9,11 @@ import {
 } from "../src/engine.ts";
 import { step } from "../src/vad.ts";
 
-// The engine's models, faked: any sound is speech, every pause ends the
-// turn, and the transcriber hears `words` in any sound. Speech is noise,
-// at about -13 dBFS, as the user's turns reach in real use.
-function models(words: string): Models {
+// The engine's models, faked: any sound is speech, the turn detector
+// judges every pause finished with `probability`, and the transcriber hears
+// `words` in any sound. Speech is noise, at about -13 dBFS, as the user's
+// turns reach in real use.
+function models(words: string, probability = 1): Models {
 	return {
 		vad: {
 			initialState: () => ({
@@ -25,7 +26,7 @@ function models(words: string): Models {
 			process: async (chunk, state, config) =>
 				step(chunk.some((sample) => sample !== 0) ? 1 : 0, state, config),
 		},
-		detector: { probability: async () => 1 },
+		detector: { probability: async () => probability },
 		transcriber: {
 			listen: (partial) => new Heard(words, partial),
 			transcribe: async (samples) =>
@@ -91,9 +92,10 @@ const speech = (seconds: number, gain = 1) =>
 // An engine listening, and what it sent.
 async function listening(
 	words: string,
+	probability = 1,
 ): Promise<{ engine: Engine; sent: FromEngine[] }> {
 	const sent: FromEngine[] = [];
-	const engine = new Engine(models(words), player, (message) =>
+	const engine = new Engine(models(words, probability), player, (message) =>
 		sent.push(message),
 	);
 	await engine.receive({ type: "listen", on: true });
@@ -237,4 +239,16 @@ test("transcribe answers apart from listening", async () => {
 		sent.find(({ type }) => type === "transcript"),
 		{ type: "transcript", id: "1", text: "Good morning." },
 	);
+});
+
+test("a pause ends a turn whose words sound finished, though its voice does not", async () => {
+	for (const [words, ends] of [
+		["Is that true?", true],
+		["I think that", false],
+		["I think so, um.", false],
+	] as const) {
+		const { engine, sent } = await listening(words, 0);
+		await hear(engine, concat([silence(1), speech(2), silence(2.2)]), 0);
+		assert.equal(turn(sent) !== undefined, ends, words);
+	}
 });

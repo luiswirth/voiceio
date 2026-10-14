@@ -387,6 +387,7 @@ export class Engine {
 	// A partial transcript, of the turn in progress if there is one.
 	private heardPartial(text: string): void {
 		if (!this.speaking) return;
+		this.listener.transcribed(text);
 		if (words(text)) this.worded = true;
 		this.cutIn();
 		if (this.announced) this.send({ type: "partial", text });
