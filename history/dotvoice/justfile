@@ -1,5 +1,6 @@
-# Everything CI runs.
+# Every check, which passes before a push.
 ci:
     nix fmt -- --ci
+    nix flake check
     swift build -Xswiftc -warnings-as-errors
     swift test
