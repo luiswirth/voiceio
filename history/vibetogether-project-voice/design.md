@@ -130,11 +130,11 @@ Decided autonomously, for Luis to review once he tries it:
 - The speaker reads only messages that arrive after it is turned on, each paragraph as a line, without code blocks, images and markup.
   What was heard comes from ElevenLabs' character timings against what was played.
 - What the person says goes out as `text/plain`, like typed text.
-- The UI is one row: listener, speaker and turn-ending switches, the text being heard, send and drop for a draft, skip while reading.
-  Until an agent joins, the page is byoa's onboarding; then it shows the messages and who left, and Leave.
+- The UI is two halves, Listen and Speak, each with its big switch, above them what happens now: what is heard, or the message read.
+  Listen: the microphone's level, sending after a pause or by hand, an editable draft with Send and Drop, and Copy last transcript, kept for every transcript sent or dropped.
+  Speak: Pause, Skip, and Read last message again, which also reads a message from before the speaker was on.
+  Space, Enter and Escape listen, send and drop.
+  Until an agent joins, the page is byoa's onboarding; then the controls and Leave.
 - The key is kept in the browser's local storage.
-- The page has no text input: voice could become one row of byoa-chat's page instead of a page of its own,
-  as voice is a protocol on chat's.
-  Luis thinks about the page's UX as a whole first.
 
 Provenance: agent-autonomous
