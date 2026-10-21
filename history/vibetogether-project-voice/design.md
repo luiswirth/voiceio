@@ -1,0 +1,66 @@
+# byoa-voice
+
+Hivemind's voice mode, made harness-agnostic as its own service.
+
+## Decided
+
+- Two-way conversation:
+  The agent sends its reply to the page,
+  and the page sends what the person says back to the agent.
+  So the page must be able to wake the agent.
+- Built on byoa-chat's protocol.
+  The agent knows it is in voice mode, and writes for being heard.
+- Two parts kept apart:
+  the voice itself, in the browser,
+  and the path to the agent.
+  For an outside agent the path is the relay;
+  a harness with its own connection to the browser, such as Hivemind, needs no relay.
+- All TypeScript, no Rust:
+  Its local models run on ONNX Runtime Web, and ElevenLabs has a browser SDK.
+- No accounts in the first version:
+  Holding the session link is the permission.
+- The key and the audio go straight from the browser to ElevenLabs:
+  The relay only passes text.
+- Hivemind's voice crate is the reference for what voice needs, not code to port.
+- Whether local speech models ever replace ElevenLabs is open:
+  byoa-voice may stay on ElevenLabs.
+
+## Built incrementally
+
+0. Without the voice: byoa-chat.
+1. Factor the voice out of Hivemind, still entirely on ElevenLabs:
+   A simple site with a voice mode UI.
+   Each user provides their own ElevenLabs key,
+   so anyone with an ElevenLabs account can use it.
+   The browser owns the microphone and the speakers.
+2. Hivemind uses byoa-voice, as first-class voice mode.
+   Whether Hivemind depends on byoa is open:
+   it may stay byoa-agnostic too, integrated through some plugin system.
+3. Maybe replace ElevenLabs by local models.
+
+## Repository
+
+byoa-voice starts as a fresh public repository, with no history from its predecessors.
+dotvoice (an on-device voice mode over ACP) and hivemind-voice are private,
+and publishing their history could expose what should stay private.
+Their research is in `research`, and both are archived on GitHub.
+
+## To check
+
+- ElevenLabs from the browser:
+  Browsers can't set headers on a WebSocket,
+  so the key probably mints a short-lived token for the live connection.
+- Safari, on the Mac and on iOS:
+  WebGPU for local models, and whether an audio context honors a sample rate of its own,
+  so the browser resamples instead of our code.
+
+## Considerations
+
+Suggestions, not decided:
+
+- Where speech was interrupted:
+  The person's read position tells the agent how much of its message was heard.
+- shadcn's Speech Input and Mic Selector.
+- Turn detection:
+  ElevenLabs decides when the person is done speaking at first;
+  Hivemind's Silero and Smart Turn models run on ONNX Runtime Web if that isn't good enough.
