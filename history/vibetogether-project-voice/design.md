@@ -66,6 +66,10 @@ Hivemind's voice mode, made harness-agnostic as its own service.
   byoa-voice may stay on ElevenLabs.
   A setup running fully locally in the browser is much more reassuring to users,
   with far fewer privacy concerns, which may be reason enough to build it eventually.
+- One mind behind the voice:
+  The person speaks directly with the one agent, the LLM they work with,
+  never with a separate voice agent that passes things on to it.
+  So no voice agent SDK, such as Voxtral 3's, only its speech models.
 - No ElevenLabs Speech Engine:
   It is turn-based, the agent only answers what the person said.
 
