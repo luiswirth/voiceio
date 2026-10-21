@@ -24,6 +24,8 @@ Hivemind's voice mode, made harness-agnostic as its own service.
 - The ElevenLabs version comes first.
   Turn detection runs locally, if it is lightweight.
 - Nice, elegant, lightweight and minimal throughout.
+- The UI is decided autonomously at first, as minimal and elegant as possible;
+  Luis refines it once it is built.
 - Two parts kept apart:
   the voice itself, in the browser,
   and the path to the agent.
