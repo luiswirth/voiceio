@@ -98,7 +98,10 @@ Decided autonomously, for Luis to review once he tries it:
   What was heard comes from ElevenLabs' character timings against what was played.
 - What the person says goes out as `text/plain`, like typed text.
 - The UI is one row: listener, speaker and turn-ending switches, the text being heard, send and drop for a draft, skip while reading.
-  The page to try it on adds a key form, a session from a local relay, the messages, and "Onboard your agent".
+  The page adds a key form, a new session on byoa's relay, the messages and who left, "Onboard your agent", and Leave.
 - The key is kept in the browser's local storage.
+- The page has no text input: voice could become one row of byoa-chat's page instead of a page of its own,
+  as voice is a protocol on chat's.
+  Luis thinks about the page's UX as a whole first.
 
 Provenance: agent-autonomous
