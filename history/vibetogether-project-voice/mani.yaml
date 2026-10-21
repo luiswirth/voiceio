@@ -1,0 +1,6 @@
+sync_gitignore: false
+
+projects:
+  impl:
+    path: ../impl
+    url: git@github.com:luiswirth/byoa-voice.git

@@ -81,3 +81,21 @@ Suggestions, not decided:
 - Turn detection:
   ElevenLabs decides when the person is done speaking at first;
   Hivemind's Silero and Smart Turn models run on ONNX Runtime Web if that isn't good enough.
+
+## Suggestions from the first build
+
+Decided autonomously, for Luis to review once he tries it:
+
+- Turn ends: Scribe's own voice activity ends a segment after a pause of 1.5 s (`commit_strategy=vad`), nothing local yet.
+  With turn ending on, each segment goes out as a message; with it off, segments gather into a draft the person sends or drops.
+- Floor: the speaker pauses once Scribe hears words, and resumes if the segment held none.
+  A draft holds the floor: the speaker stays paused until it is sent or dropped.
+  Sending drops what is still to be read, and sends a heard entry for each message dropped, before the person's message.
+- The speaker reads only messages that arrive after it is turned on, each paragraph as a line, without code blocks, images and markup.
+  What was heard comes from ElevenLabs' character timings against what was played.
+- What the person says goes out as `text/plain`, like typed text.
+- The UI is one row: listener, speaker and turn-ending switches, the text being heard, send and drop for a draft, skip while reading.
+  The page to try it on adds a key form, a session from a local relay, the messages, and "Onboard your agent".
+- The key is kept in the browser's local storage.
+
+Provenance: agent-autonomous
