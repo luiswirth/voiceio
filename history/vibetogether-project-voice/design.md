@@ -88,6 +88,7 @@ Decided autonomously, for Luis to review once he tries it:
 
 - Turn ends: Scribe's own voice activity ends a segment after a pause of 1.5 s (`commit_strategy=vad`), nothing local yet.
   With turn ending on, each segment goes out as a message; with it off, segments gather into a draft the person sends or drops.
+  Sending or dropping while still speaking ends the segment at once, and it goes with the draft.
 - Floor: the speaker pauses once Scribe hears words, and resumes if the segment held none.
   A draft holds the floor: the speaker stays paused until it is sent or dropped.
   Sending drops what is still to be read, and sends a heard entry for each message dropped, before the person's message.
