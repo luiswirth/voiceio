@@ -23,6 +23,8 @@ Hivemind's voice mode, made harness-agnostic as its own service.
   Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
 - The ElevenLabs version comes first.
   Turn detection runs locally, if it is lightweight.
+- It is served at `voice.senses.sh`, a sense of the senses family.
+  Luis tests and uses it there himself first, then his friends; no advertising yet.
 - Nice, elegant, lightweight and minimal throughout.
 - The UI is decided autonomously at first, as minimal and elegant as possible;
   Luis refines it once it is built.
