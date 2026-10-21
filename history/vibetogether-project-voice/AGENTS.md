@@ -1,7 +1,7 @@
 # byoa-voice
 
 A voice mode for any agent: a service of byoa.
-byoa's design, `~/dev/byoa/design.md`, holds what all its services share: the principles, the protocol, the stack.
+byoa's design, `~/dev/byoa/project/design.md`, holds what all its services share: the principles, the protocol, the stack.
 
 `~/dev/byoa-voice` is no repository itself: `project` and `impl` are one each, and this file is `project`'s.
 `project` is the private `luiswirth/byoa-voice-project`, `impl` the code, the public `luiswirth/byoa-voice`.
