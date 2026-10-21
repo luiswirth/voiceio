@@ -10,6 +10,12 @@ Hivemind's voice mode, made harness-agnostic as its own service.
   So the page must be able to wake the agent.
 - Built on byoa-chat's protocol.
   The agent knows it is in voice mode, and writes for being heard.
+- The listener and the speaker are separate parts, each usable alone or both at once:
+  the speaker alone gives spoken answers, the listener alone dictation, both a conversation.
+  Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
+- The ElevenLabs version comes first.
+  Turn detection runs locally, if it is lightweight.
+- Nice, elegant, lightweight and minimal throughout.
 - Two parts kept apart:
   the voice itself, in the browser,
   and the path to the agent.
