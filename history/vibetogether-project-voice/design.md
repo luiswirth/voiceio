@@ -23,7 +23,10 @@ Hivemind's voice mode, made harness-agnostic as its own service.
 - The UX first, the backbone later:
   The page is only the senses, listening and speaking for the agent, with no chat:
   the chat stays in whatever harness the person already uses.
-  It looks like a media controls bar, prominent, with enough settings to set it up and work with it.
+  It looks like a media controls bar, prominent, with enough settings to set it up and work with it:
+  a sophisticated playback bar as in QuickTime, one blob whose buttons compose for listening and speaking, artistic.
+  It shows only what the person is saying and has not sent yet, never the agent's words:
+  those belong to the harness, and the person shouldn't need to look at the page.
   - Three modes: read aloud (speaking only), transcription (listening only), and conversation (both),
     which is built as much as possible from the other two.
     Each mode makes sense on its own, and all of them work great.
