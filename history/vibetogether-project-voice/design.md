@@ -30,10 +30,8 @@ Hivemind's voice mode, made harness-agnostic as its own service.
   through it his agents start a voice session themselves.
 - Agent first, as byoa has it:
   The person first gives their agent control, and the agent then provides the ElevenLabs key itself.
-  The page has no key form.
-  For now the agent creates the session and gives the person a link to the page with the key in its fragment, after `#`:
-  a browser never sends the fragment to a server,
-  so the page stores the key and strips it from the address bar, and the key never passes the relay.
+  It sends the key encrypted to the page's public key, as byoa's secrets go.
+  Encryption is optional, so the page also takes the key typed in, for an agent that can't send it.
 - Nice, elegant, lightweight and minimal throughout.
 - The UI is decided autonomously at first, as minimal and elegant as possible;
   Luis refines it once it is built.
