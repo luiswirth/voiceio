@@ -31,6 +31,8 @@ Hivemind's voice mode, made harness-agnostic as its own service.
     the switch between the two belongs to the listening part of the UI.
   - The UI shows listening and speaking as two separate parts that combine into conversation,
     so it composes as the modes do.
+  - A transcript is never lost, and the person never loses control over their speech:
+    the last transcript can always be copied, even once it is gone from the UI, as in FluidVoice.
   - An agent builds it autonomously, tests each mode itself, and Luis gives quick feedback on what it produces.
 - The ElevenLabs version comes first.
   Turn detection runs locally, if it is lightweight.
