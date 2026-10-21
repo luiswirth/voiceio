@@ -10,7 +10,7 @@ byoa's design, `~/dev/byoa/design.md`, holds what all its services share: the pr
 Read it and byoa's before working on anything.
 Record every explicit decision there as it is made.
 
-`project/research` holds the research of the voice modes before it, dotvoice and hivemind-voice, each under its name.
+`project/research` holds the research of the voice modes before it: hivemind-voice's, which continued dotvoice's.
 
 Work on byoa-voice is paired: Luis guides it deliberately.
 Prose that records what Luis said needs no review.

@@ -26,6 +26,10 @@ Hivemind's voice mode, made harness-agnostic as its own service.
 - Hivemind's voice crate is the reference for what voice needs, not code to port.
 - Whether local speech models ever replace ElevenLabs is open:
   byoa-voice may stay on ElevenLabs.
+  A setup running fully locally in the browser is much more reassuring to users,
+  with far fewer privacy concerns, which may be reason enough to build it eventually.
+- No ElevenLabs Speech Engine:
+  It is turn-based, the agent only answers what the person said.
 
 ## Built incrementally
 
