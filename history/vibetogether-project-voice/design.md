@@ -28,6 +28,10 @@ Hivemind's voice mode, made harness-agnostic as its own service.
   Before his friends, its UX and UI get much better.
 - Agent first, as byoa has it:
   The person first gives their agent control, and the agent then provides the ElevenLabs key itself.
+  The page has no key form.
+  For now the agent creates the session and gives the person a link to the page with the key in its fragment, after `#`:
+  a browser never sends the fragment to a server,
+  so the page stores the key and strips it from the address bar, and the key never passes the relay.
 - Nice, elegant, lightweight and minimal throughout.
 - The UI is decided autonomously at first, as minimal and elegant as possible;
   Luis refines it once it is built.
@@ -86,12 +90,6 @@ Suggestions, not decided:
 - Turn detection:
   ElevenLabs decides when the person is done speaking at first;
   Hivemind's Silero and Smart Turn models run on ONNX Runtime Web if that isn't good enough.
-
-Suggestion for agent first, not decided:
-the agent creates the session and gives the person a link to the page with the key in its fragment, after `#`.
-A browser never sends the fragment to a server,
-so the page stores the key and strips it from the address bar, and the key never passes the relay.
-A key sent as an entry would be kept in the log, readable by anyone with the session link.
 
 ## Suggestions from the first build
 
