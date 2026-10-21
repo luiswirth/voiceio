@@ -21,6 +21,8 @@ Hivemind's voice mode, made harness-agnostic as its own service.
   Holding the session link is the permission.
 - The key and the audio go straight from the browser to ElevenLabs:
   The relay only passes text.
+  The page mints single-use tokens with the key (`/v1/single-use-token`, open to browsers),
+  for Scribe and for the speech WebSocket, which can't take a header from a browser.
 - Hivemind's voice crate is the reference for what voice needs, not code to port.
 - Whether local speech models ever replace ElevenLabs is open:
   byoa-voice may stay on ElevenLabs.
@@ -47,9 +49,6 @@ Their research is in `research`, and both are archived on GitHub.
 
 ## To check
 
-- ElevenLabs from the browser:
-  Browsers can't set headers on a WebSocket,
-  so the key probably mints a short-lived token for the live connection.
 - Safari, on the Mac and on iOS:
   WebGPU for local models, and whether an audio context honors a sample rate of its own,
   so the browser resamples instead of our code.
