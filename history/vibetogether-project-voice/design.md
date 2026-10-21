@@ -8,8 +8,16 @@ Hivemind's voice mode, made harness-agnostic as its own service.
   The agent sends its reply to the page,
   and the page sends what the person says back to the agent.
   So the page must be able to wake the agent.
-- Built on byoa-chat's protocol.
-  The agent knows it is in voice mode, and writes for being heard.
+- A protocol on chat's, which is on the byoa transport:
+  It adds entries of its own types, and needs no change below it.
+  - The person's modes, which listener and speaker are on:
+    The agent knows them, and writes for being heard while the speaker is on.
+  - What was heard of an interrupted message:
+    "Seen" is per entry, and a message cut off was heard only in part.
+- byoa-voice is a component: the listener and the speaker, with voice's protocol.
+  A chat page includes it, Hivemind can too.
+  Whether people use it as a voice tab next to their harness's UI, or in byoa-chat's page, is open:
+  the component serves both, so it needs no decision yet.
 - The listener and the speaker are separate parts, each usable alone or both at once:
   the speaker alone gives spoken answers, the listener alone dictation, both a conversation.
   Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
@@ -67,8 +75,6 @@ Their research is in `research`, and both are archived on GitHub.
 
 Suggestions, not decided:
 
-- Where speech was interrupted:
-  The person's read position tells the agent how much of its message was heard.
 - shadcn's Speech Input and Mic Selector.
 - Turn detection:
   ElevenLabs decides when the person is done speaking at first;
