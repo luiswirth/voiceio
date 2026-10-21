@@ -26,6 +26,8 @@ Hivemind's voice mode, made harness-agnostic as its own service.
 - It is served at `voice.senses.sh`, a sense of the senses family.
   Luis tests and uses it there himself first, then his friends; no advertising yet.
   Before his friends, its UX and UI get much better.
+- A voice skill for Luis's own setup comes soon, once everything follows byoa's current design:
+  through it his agents start a voice session themselves.
 - Agent first, as byoa has it:
   The person first gives their agent control, and the agent then provides the ElevenLabs key itself.
   The page has no key form.
