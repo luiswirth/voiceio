@@ -16,11 +16,22 @@ Hivemind's voice mode, made harness-agnostic as its own service.
     "Seen" is per entry, and a message cut off was heard only in part.
 - byoa-voice is a component: the listener and the speaker, with voice's protocol.
   A chat page includes it, Hivemind can too.
-  Whether people use it as a voice tab next to their harness's UI, or in byoa-chat's page, is open:
-  the component serves both, so it needs no decision yet.
+  People use it next to their harness's UI, not as a chat.
 - The listener and the speaker are separate parts, each usable alone or both at once:
   the speaker alone gives spoken answers, the listener alone dictation, both a conversation.
   Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
+- The UX first, the backbone later:
+  The page is only the senses, listening and speaking for the agent, with no chat:
+  the chat stays in whatever harness the person already uses.
+  It looks like a media controls bar, prominent, with enough settings to set it up and work with it.
+  - Three modes: read aloud (speaking only), transcription (listening only), and conversation (both),
+    which is built as much as possible from the other two.
+    Each mode makes sense on its own, and all of them work great.
+  - Listening ends a turn automatically or by hand, in transcription and in conversation alike:
+    the switch between the two belongs to the listening part of the UI.
+  - The UI shows listening and speaking as two separate parts that combine into conversation,
+    so it composes as the modes do.
+  - An agent builds it autonomously, tests each mode itself, and Luis gives quick feedback on what it produces.
 - The ElevenLabs version comes first.
   Turn detection runs locally, if it is lightweight.
 - It is served at `voice.senses.sh`, a sense of the senses family.
@@ -55,6 +66,15 @@ Hivemind's voice mode, made harness-agnostic as its own service.
   with far fewer privacy concerns, which may be reason enough to build it eventually.
 - No ElevenLabs Speech Engine:
   It is turn-based, the agent only answers what the person said.
+
+## Open
+
+- The backbone, for a product people use:
+  only ElevenLabs with better turn ending, fully local models in the browser, or a combination.
+  Local models have a big data security benefit and need no API key;
+  ElevenLabs is very high quality, but the key is a hassle.
+  If local models get as good as ElevenLabs, all local is far more interesting.
+  Mistral's Voxtral 3 is a candidate to look at.
 
 ## Built incrementally
 
