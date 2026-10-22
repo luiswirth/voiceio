@@ -85,59 +85,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   If local models get as good as ElevenLabs, all local is far more interesting.
   Mistral's Voxtral 3 is a candidate to look at.
 
-## Built incrementally
-
-0. Without the voice: byoa-chat.
-1. Factor the voice out of Hivemind, still entirely on ElevenLabs:
-   A simple site with a voice mode UI.
-   Each user provides their own ElevenLabs key,
-   so anyone with an ElevenLabs account can use it.
-   The browser owns the microphone and the speakers.
-2. Hivemind uses byoa-voice, as first-class voice mode.
-   Whether Hivemind depends on byoa is open:
-   it may stay byoa-agnostic too, integrated through some plugin system.
-3. Maybe replace ElevenLabs by local models.
-
 ## Repository
 
 byoa-voice starts as a fresh public repository, with no history from its predecessors.
 dotvoice (an on-device voice mode over ACP) and hivemind-voice are private,
 and publishing their history could expose what should stay private.
 Their research is in `research`, and both are archived on GitHub.
-
-## To check
-
-- Safari, on the Mac and on iOS:
-  WebGPU for local models, and whether an audio context honors a sample rate of its own,
-  so the browser resamples instead of our code.
-
-## Considerations
-
-Suggestions, not decided:
-
-- shadcn's Speech Input and Mic Selector.
-- Turn detection:
-  ElevenLabs decides when the person is done speaking at first;
-  Hivemind's Silero and Smart Turn models run on ONNX Runtime Web if that isn't good enough.
-
-## Suggestions from the first build
-
-Decided autonomously, for Luis to review once he tries it:
-
-- Turn ends: Scribe's own voice activity ends a segment after a pause of 1.5 s (`commit_strategy=vad`), nothing local yet.
-  With turn ending on, each segment goes out as a message; with it off, segments gather into a draft the person sends or drops.
-  Sending or dropping while still speaking ends the segment at once, and it goes with the draft.
-- Floor: the speaker pauses once Scribe hears words, and resumes if the segment held none.
-  A draft holds the floor: the speaker stays paused until it is sent or dropped.
-  Sending drops what is still to be read, and sends a heard entry for each message dropped, before the person's message.
-- The speaker reads only messages that arrive after it is turned on, each paragraph as a line, without code blocks, images and markup.
-  What was heard comes from ElevenLabs' character timings against what was played.
-- What the person says goes out as `text/plain`, like typed text.
-- The UI is two halves, Listen and Speak, each with its big switch, above them what happens now: what is heard, or the message read.
-  Listen: the microphone's level, sending after a pause or by hand, an editable draft with Send and Drop, and Copy last transcript, kept for every transcript sent or dropped.
-  Speak: Pause, Skip, and Read last message again, which also reads a message from before the speaker was on.
-  Space, Enter and Escape listen, send and drop.
-  Until an agent joins, the page is byoa's onboarding; then the controls and Leave.
-- The key is kept in the browser's local storage.
-
-Provenance: agent-autonomous
