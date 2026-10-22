@@ -1,6 +1,6 @@
 # byoa-voice
 
-Hivemind's voice mode, made harness-agnostic as its own service.
+Hivemind's voice mode, made harness-agnostic as its own client.
 
 ## Decided
 
