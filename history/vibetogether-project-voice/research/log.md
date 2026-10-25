@@ -369,3 +369,18 @@ Bench, scenarios `turns` and the new `pauses` (mid-sentence pauses of 0.4 to 0.8
 
 Still open: the 0.5 s target needs a shorter settle, which cut Luis off on 2026-10-14.
 The bench now replays shared recordings (`just recording`, then `just bench <file.wav>`), so the next step is Luis's real speech.
+
+## 2026-10-25: Luis's first live session on the page's turn detection
+
+Luis's session tonight, with the trace and audio shared (71 turn ends, some of them speech from a video playing in the room):
+- By the turn detector: 50, a median 0.60 s after Silero's end of speech, which now includes the transcript.
+- By the words: 17, median 1.40 s. Smart Turn scored many of his plain finished sentences low ("Voice mode is feeling good." 0.10, "That's completely fine." 0.20).
+- By the wait: 4. Three of them ended in words that trail off: "Um...", a word cut off ("raw trans-"), "would one of you-". He went on 2 s after the first, so it was a cut-off. The second was a cut-off in the middle of a thought.
+- The bench replays the session's audio (`just recording`, `just bench <file.wav>`) with the same reasons and times as live.
+
+Change (byoa-voice d0f23fa): a pause after words that trail off, ending on a filler, a conjunction, a comma or a word cut off, ends the turn only after `textWait` (6 s), unless Smart Turn hears it finished.
+An ellipsis counts as neither finished nor trailing: Scribe puts one on any partial it is unsure of, finished sentences included ("once it compiles...").
+On the same bench audio, a 4.5 s pause after "um..." is cut off on main and kept as one turn with the change; the other turns end as before.
+
+Seen, not changed: the bench's TTS reads each part as a full sentence, so Smart Turn's verdicts on it change from one synthesis to the next (0.92 and 0.56 on the same words). Compare runs only on the same cached audio.
+Still open: whether the text settle (1.5 s) can come down for Luis. That needs a policy sweep on his shared sessions, as on 2026-10-14, once there are more of them.
