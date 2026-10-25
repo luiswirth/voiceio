@@ -334,7 +334,7 @@ Smart Turn judges a pause only once it reaches the settle, then every 0.25 s.
 Scribe commits by hand: at a turn's end, and at a pause once 20 s are uncommitted, and between turns once 20 s are, so that its own commit never lands in speech.
 Smart Turn is the 8-bit model (8.7 MB) rather than the full one (32 MB), for the iPhone's memory.
 
-Smart Turn's human test clips, 150 each, no transcript (`clips.ts` as above, rewritten against the page's code, run in Node on the same wasm):
+Smart Turn's human test clips, 150 each, no transcript (each alone with 4 s of silence after, through the page's own code in Node on the same wasm, by a script not kept):
 - 8-bit: unfinished cut off 9, finished that waited 17; a verdict takes 164 ms.
 - Full: 8 and 25; 283 ms.
 - Hivemind's crate at 0.8, for comparison: 22 and 1.
