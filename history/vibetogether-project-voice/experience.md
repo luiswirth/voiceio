@@ -18,6 +18,8 @@ Where a number comes from outside, the source is named; the rest are targets set
   The pill and the auto and manual buttons can be better,
   and one line running through it, the left side the person's voice and the right the agent's, looks odd.
   It has every capability one needs.
+- The page is mostly open in the background, showing the speech the person is saying:
+  anything that makes it a chat again is redundant, since the harness is still the chat.
 - Barge-in must not be too sensitive:
   as the person starts talking, the agent's voice first gets quieter, and stops only once they have spoken long enough.
 
