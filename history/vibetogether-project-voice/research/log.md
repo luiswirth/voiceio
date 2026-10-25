@@ -384,3 +384,37 @@ On the same bench audio, a 4.5 s pause after "um..." is cut off on main and kept
 
 Seen, not changed: the bench's TTS reads each part as a full sentence, so Smart Turn's verdicts on it change from one synthesis to the next (0.92 and 0.56 on the same words). Compare runs only on the same cached audio.
 Still open: whether the text settle (1.5 s) can come down for Luis. That needs a policy sweep on his shared sessions, as on 2026-10-14, once there are more of them.
+
+## 2026-10-25: Scribe hears only the turns
+
+Luis asked that voice cost nothing while he is silent ("Voice is economical" in the design).
+ElevenLabs bills Scribe for audio sent, not for time connected: "Both batch and realtime transcription are metered on every second of audio you send, including pauses and silent stretches" (the speech-to-text docs, on billing).
+So the socket can stay open across silence, and only the audio sent has to shrink.
+
+Measured against Scribe v2 Realtime, from Node:
+- Scribe closes the socket (1000) about 15 s after the last audio chunk. The `keepalive_interval_ms` parameter does not prevent this.
+- A 10 ms chunk of zeros every 5 s keeps it open. That bills 0.2% of the silence.
+- Word times count all the audio sent, zeros included, so after a gap they no longer match the microphone's time.
+- `/v1/user/subscription`'s `character_count` does not count Scribe.
+
+Change (byoa-voice 1601c18):
+- Scribe hears from 0.5 s before Silero's speech start until the turn ends, pauses included. Between turns it gets the 10 ms of zeros every 5 s.
+- Scribe maps its word times back to the microphone's, so the speaker tags still line up.
+- The commit that dropped the sound between turns is gone, since that sound no longer reaches Scribe.
+
+Why the whole turn and not only Silero's speech: a first version sent only the speech and the pre-roll, and on the replay of Luis's session a turn end moved.
+Scribe gives a word's text only once it has heard some audio after it.
+"Awesome." got no partial during its pause, the text rule could not end the turn, and it ended 1.3 s later, at the wait.
+
+Bench, replaying 7 minutes of Luis's session from tonight (600 to 1020 s of the recording, his speech and a video playing in the room):
+- Scribe was sent 188 s of the 420 s.
+- Turn ends: 9 of 11 match main's within 0.07 s. Two differ by 1.1 to 1.5 s, where Silero hears a sound of 0.2 to 0.5 s just as the settle runs out. A second run of main flips the same two, so it is run-to-run jitter: Silero hears the same audio with or without the gate.
+- No first word lost. Texts differ in fillers and punctuation, as much as between the two runs of main. The one exception is a turn Smart Turn split at "Wait.", whose rest lost its "um"s.
+
+Bench `pauses`, on the same cached TTS: four turns end as on main. "Send the draft to Benedict and Stefan, once it compiles" ends 0.8 s later, at the wait (3 of 3 runs, also with a 1.5 s pre-roll): on main a partial then revises "Once it compiles..." to "once it compiles.", and the text rule ends the turn; with the gate an empty partial comes instead.
+It waits longer, and nothing is cut off.
+
+Also fixed: from the second voice on, a voice numbered after one with no number yet came out as "[voice NaN]" (fa0f884).
+
+Still open: Silero may hear the agent's echo as speech, and Scribe is then sent that audio and bills it.
+The `committed` trace event now carries `sent`, the seconds Scribe was sent so far, for measuring this on Luis's sessions.
