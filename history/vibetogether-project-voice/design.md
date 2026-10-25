@@ -92,6 +92,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Improving voice needs data from its use, which users share by opting in, off by default, Luis's decision.
   First, a switch on the page sends its trace into the session itself, as a voice entry, for the person's own agent to read and fix voice from, with Luis's approval:
   a general thing, which for now mostly Luis uses, with his agents fixing voice.
+  The person's audio is shared the same way, by opting in, and Luis opts in, Luis's decision.
 
 ## Open
 
