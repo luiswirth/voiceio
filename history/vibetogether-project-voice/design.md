@@ -95,6 +95,10 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   a general thing, which for now mostly Luis uses, with his agents fixing voice.
   The person's audio is shared the same way, by opting in, and Luis opts in, Luis's decision.
 
+- Full speaker diarization, Luis's decision:
+  everything the listener hears is tagged by voice, with a number or some identifier that stays persistent.
+  Voice doesn't need to know what or who a voice is: the agent figures out the rest from the context.
+
 ## Open
 
 - The backbone, for a product people use:
