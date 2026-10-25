@@ -53,6 +53,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   The person first gives their agent control, and the agent then provides the ElevenLabs key itself.
   It sends the key encrypted to the page's public key, as byoa's secrets go.
   Encryption is optional, so the page also takes the key typed in, for an agent that can't send it.
+- The devices voice targets are iPhones and Macs, with the speaker or AirPods, Luis's decision: his own setup, and the most common one.
 - Nice, elegant, lightweight and minimal throughout.
 - The UI is decided autonomously at first, as minimal and elegant as possible;
   Luis refines it once it is built.
