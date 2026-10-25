@@ -81,6 +81,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - No ElevenLabs Speech Engine:
   It is turn-based, the agent only answers what the person said.
 
+- One very good implementation that covers everything, Luis's decision:
+  not several kinds of voice mode, or backends, maintained side by side.
+
 ## Open
 
 - The backbone, for a product people use:
