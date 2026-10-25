@@ -98,6 +98,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Full speaker diarization, Luis's decision:
   everything the listener hears is tagged by voice, with a number or some identifier that stays persistent.
   Voice doesn't need to know what or who a voice is: the agent figures out the rest from the context.
+- The transcript is annotated text, Luis's decision:
+  other models tag it with what is lost in the raw transcript, such as sounds like a cough, and which voice said what,
+  so the agent gets a more complete picture, though it is still just text.
 
 ## Open
 
