@@ -13,6 +13,8 @@ Where a number comes from outside, the source is named; the rest are targets set
 - The switch for ending turns automatically must read as a setting:
   an enter-key icon reads as the button that sends.
 - Waiting too short for the turn to end is bad: it stops recording too soon.
+- Barge-in must not be too sensitive:
+  as the person starts talking, the agent's voice first gets quieter, and stops only once they have spoken long enough.
 
 ## Priorities
 
