@@ -105,6 +105,11 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   a message starts with its voice, as `[voice 1]`, and a new tag goes where the voice changes inside it;
   other annotations use the same brackets, as `[cough]`.
   A voice keeps its number for the whole session, reloads included.
+- The languages the listener expects are a setting on the page, automatic by default, Luis's approval:
+  never guessed from the browser's languages, since a language missing there would stop being recognized.
+
+- Voice is economical, Luis's decision:
+  nothing is paid for while the person is silent, without losing much function or quality, and done robustly.
 
 ## Open
 
