@@ -65,6 +65,11 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   The page mints single-use tokens with the key (`/v1/single-use-token`, open to browsers),
   for Scribe and for the speech WebSocket, which can't take a header from a browser.
 - Hivemind's voice crate is the reference for what voice needs, not code to port.
+- Agents improve voice on their own, with as little of Luis's involvement as possible, as in auto research:
+  Luis wants the voice mode really great and robust.
+  So agents get as much introspection as they need, use the voice mode fully themselves to judge how it performs,
+  and improve it objectively, by measurements and specs, and by reasoning about the best setup.
+  Whatever an agent learns while talking with Luis in voice mode, it acts on or records right away.
 - Whether local speech models ever replace ElevenLabs is open:
   byoa-voice may stay on ElevenLabs.
   A setup running fully locally in the browser is much more reassuring to users,
