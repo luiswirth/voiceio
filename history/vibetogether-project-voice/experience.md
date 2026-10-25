@@ -13,6 +13,11 @@ Where a number comes from outside, the source is named; the rest are targets set
 - The switch for ending turns automatically must read as a setting:
   an enter-key icon reads as the button that sends.
 - Waiting too short for the turn to end is bad: it stops recording too soon.
+- The UI is sophisticated and dynamic, changing in a cool way without getting too crazy:
+  maximalist visually, minimal in implementation complexity.
+  The pill and the auto and manual buttons can be better,
+  and one line running through it, the left side the person's voice and the right the agent's, looks odd.
+  It has every capability one needs.
 - Barge-in must not be too sensitive:
   as the person starts talking, the agent's voice first gets quieter, and stops only once they have spoken long enough.
 
