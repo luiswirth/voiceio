@@ -408,13 +408,13 @@ Scribe gives a word's text only once it has heard some audio after it.
 
 Bench, replaying 7 minutes of Luis's session from tonight (600 to 1020 s of the recording, his speech and a video playing in the room):
 - Scribe was sent 188 s of the 420 s.
-- Turn ends: 9 of 11 match main's within 0.07 s. Two differ by 1.1 to 1.5 s, where Silero hears a sound of 0.2 to 0.5 s just as the settle runs out. A second run of main flips the same two, so it is run-to-run jitter: Silero hears the same audio with or without the gate.
+- Turn ends: 9 of 11 match main's within 0.07 s. Two differ by 1.1 to 1.3 s, where Silero hears a sound of 0.2 to 0.5 s just as the settle runs out. A second run of main flips the same two, so it is run-to-run jitter: Silero hears the same audio with or without the gate.
 - No first word lost. Texts differ in fillers and punctuation, as much as between the two runs of main. The one exception is a turn Smart Turn split at "Wait.", whose rest lost its "um"s.
 
 Bench `pauses`, on the same cached TTS: four turns end as on main. "Send the draft to Benedict and Stefan, once it compiles" ends 0.8 s later, at the wait (3 of 3 runs, also with a 1.5 s pre-roll): on main a partial then revises "Once it compiles..." to "once it compiles.", and the text rule ends the turn; with the gate an empty partial comes instead.
 It waits longer, and nothing is cut off.
 
-Also fixed: from the second voice on, a voice numbered after one with no number yet came out as "[voice NaN]" (fa0f884).
+Also fixed: a voice numbered while an earlier one had no number yet came out as "[voice NaN]" (fa0f884).
 
 Still open: Silero may hear the agent's echo as speech, and Scribe is then sent that audio and bills it.
 The `committed` trace event now carries `sent`, the seconds Scribe was sent so far, for measuring this on Luis's sessions.
