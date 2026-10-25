@@ -1,7 +1,17 @@
 # The experience to aim for
 
-What a good voice conversation feels like, as thresholds a run of the rig is measured against.
-Where a number comes from outside, the source is named; the rest are targets set for this research.
+What a good voice conversation feels like: Luis's thoughts on its UX, and thresholds to measure it against.
+Where a number comes from outside, the source is named; the rest are targets set by the research of voice's predecessors, in `research`.
+
+## Luis's thoughts
+
+- An optimally running voice mode is low-key priority number one for any Hivemind redesign on byoa.
+- Next to the concise spoken replies, the agent shows a summary to skim in its harness's UI:
+  headings and bullet points only, like a concise presentation slide.
+  An idea to try, first with Hivemind.
+- The switch for ending turns automatically must read as a setting:
+  an enter-key icon reads as the button that sends.
+- Waiting too short for the turn to end is bad: it stops recording too soon.
 
 ## Priorities
 
@@ -44,5 +54,5 @@ So a threshold on cut-offs outranks every threshold on latency.
 
 ## Speech
 
-- Replies are short, as `voice-prompt.md` asks.
+- Replies are short.
 - The first sentence is short, so the first audio comes early.
