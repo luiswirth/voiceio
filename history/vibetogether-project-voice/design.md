@@ -101,6 +101,10 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - The transcript is annotated text, Luis's decision:
   other models tag it with what is lost in the raw transcript, such as sounds like a cough, and which voice said what,
   so the agent gets a more complete picture, though it is still just text.
+  Annotations go inline, in square brackets, Luis's approval:
+  a message starts with its voice, as `[voice 1]`, and a new tag goes where the voice changes inside it;
+  other annotations use the same brackets, as `[cough]`.
+  A voice keeps its number for the whole session, reloads included.
 
 ## Open
 
