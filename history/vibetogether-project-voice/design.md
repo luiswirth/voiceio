@@ -105,6 +105,14 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   a message starts with its voice, as `[voice 1]`, and a new tag goes where the voice changes inside it;
   other annotations use the same brackets, as `[cough]`.
   A voice keeps its number for the whole session, reloads included.
+- The agent names the voices, Luis's decision:
+  it maps a voice to a name with an entry of voice's protocol,
+  the person's name in the harness where they are a user of it, a name of its own otherwise.
+  Being named promotes a voice: every named voice can interrupt.
+  Once any voice is named, an unnamed one can't; before that, every voice can, so one person alone loses nothing, as the agent proposed.
+  It works for any number of people, a meeting too: no voice is special, not even the first, which may be noise.
+  The page shows who is speaking right now, by name, Luis's decision.
+  The transcript's tags stay numbers, what the page heard, and the name lives only in the mapping, at Luis's leaving it to the agent.
 - The languages the listener expects are a setting on the page, automatic by default, Luis's approval:
   never guessed from the browser's languages, since a language missing there would stop being recognized.
 
