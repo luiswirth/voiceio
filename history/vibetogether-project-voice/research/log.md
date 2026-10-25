@@ -343,3 +343,29 @@ The log-mel matches `transformers`' WhisperFeatureExtractor to 4e-6, and takes 2
 Headless WebKit loads the models from GitHub and Hugging Face, checked by hash, and ends a finished clip with a verdict of 0.86.
 Not yet measured: the page on Luis's speech, and how long a verdict takes on the iPhone.
 Cutting in still waits for Scribe's first words, as decided on 2026-10-14.
+
+## 2026-10-25: The transcript is ready when the turn ends
+
+On the bench (`just bench`, TTS through Chromium's fake microphone), a turn the turn detector ended reached the agent 1.44 s after its speech:
+about 0.2 s until Silero marks the pause, the 0.75 s settle, the verdict, and then 0.16 to 0.25 s for Scribe's commit.
+
+Committing at every pause start, as suggested on 2026-10-14, saved the 0.2 s but hurt the transcript:
+each mid-sentence cut gets its own punctuation ("Send the draft to Benedict. And Stefan. Once it compiles."), and those false sentence ends feed the text rule.
+Worse, the commit went out when the verdict reached the page, by which time Scribe had the person's next words, so it cut a word ("to-") and lost the rest of the turn.
+
+Change (byoa-voice 4351fc2):
+- Turn detection tells the listener 0.4 s before a pause ends the turn, by whichever rule (`turn.ending` in the trace), and the listener commits then.
+- Scribe hears each chunk only after turn detection has, so a commit lands where turn detection decided.
+- Smart Turn judges each pause once, 0.4 s before the settle.
+  It hears the turn up to where the pause starts, so judging again every 0.25 s gave the same verdict (seen in the trace).
+  On a slow device the verdict's own time is now off the critical path as long as it stays under 0.4 s.
+- A trailing ellipsis no longer reads as a finished sentence for the text rule.
+
+Bench, scenarios `turns` and the new `pauses` (mid-sentence pauses of 0.4 to 0.8 s, and a finished sentence the person goes on after):
+- Ended by the turn detector: 1.44 s → 1.0 s after the speech.
+- Ended by the words: 1.9 s → 1.75 s.
+- No cut-offs, no merges, words intact.
+- A pause the turn detector hears as finished but the person goes on after (the TTS reads each part as a full sentence) can still leave a period mid-sentence ("the meeting. To Thursday afternoon.").
+
+Still open: the 0.5 s target needs a shorter settle, which cut Luis off on 2026-10-14.
+The bench now replays shared recordings (`just recording`, then `just bench <file.wav>`), so the next step is Luis's real speech.
