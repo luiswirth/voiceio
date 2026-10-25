@@ -322,3 +322,24 @@ The voice layer's own, about 1.7 s, is mostly the settle and the chunks: Smart T
   Tonight the user never spoke over the voice, and three onsets while it played (echo or noise) paused nothing.
 - Judging the pause between chunks, as the onset is, would end turns about 0.13 s sooner on average.
 - Committing to Scribe when the pause starts, rather than when the turn ends, would save the 0.21 s of the commit, if segments cut mid-turn transcribe as well.
+
+## 2026-10-25: Turn detection in the browser
+
+On the page, Scribe's own voice activity ended turns after 1.5 s of silence, and one spoken thought arrived as five messages.
+One turn was cut in the middle of a word: Scribe commits on its own after about 36 s of uncommitted audio, wherever the person is (ElevenLabs' docs on commit strategies).
+
+Change: Silero VAD v6.2.1 and Smart Turn v3.2 run in a worker on ONNX Runtime Web, with the patience above (settle 0.75 s, confidence 0.8, text settle 1.5 s, wait 3 s).
+Silero judges its own 32 ms windows, with its iterator's thresholds (0.5 to start, 0.35 to end), rather than chunks of 256 ms.
+Smart Turn judges a pause only once it reaches the settle, then every 0.25 s.
+Scribe commits by hand: at a turn's end, and at a pause once 20 s are uncommitted, and between turns once 20 s are, so that its own commit never lands in speech.
+Smart Turn is the 8-bit model (8.7 MB) rather than the full one (32 MB), for the iPhone's memory.
+
+Smart Turn's human test clips, 150 each, no transcript (`clips.ts` as above, rewritten against the page's code, run in Node on the same wasm):
+- 8-bit: unfinished cut off 9, finished that waited 17; a verdict takes 164 ms.
+- Full: 8 and 25; 283 ms.
+- Hivemind's crate at 0.8, for comparison: 22 and 1.
+
+The log-mel matches `transformers`' WhisperFeatureExtractor to 4e-6, and takes 29 ms for 8 s.
+Headless WebKit loads the models from GitHub and Hugging Face, checked by hash, and ends a finished clip with a verdict of 0.86.
+Not yet measured: the page on Luis's speech, and how long a verdict takes on the iPhone.
+Cutting in still waits for Scribe's first words, as decided on 2026-10-14.
