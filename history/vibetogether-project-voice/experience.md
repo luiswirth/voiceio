@@ -20,6 +20,13 @@ Where a number comes from outside, the source is named; the rest are targets set
   It has every capability one needs.
 - The page is mostly open in the background, showing the speech the person is saying:
   anything that makes it a chat again is redundant, since the harness is still the chat.
+- Voice has sound design, as part of its UX with the UI:
+  the agent doesn't stay quiet, but what it does is heard as small notification sounds that go with the events,
+  and so is whatever else voice does that sensibly makes a sound, such as pressing buttons, or a participant joining or leaving.
+  The person is never overwhelmed by sounds, but is informed of what is happening,
+  so that voice always seems responsive, even while nothing is said:
+  agents take a while to respond, and being kept in the loop is reassuring.
+  An agent designs it autonomously.
 - Barge-in must not be too sensitive:
   as the person starts talking, the agent's voice first gets quieter, and stops only once they have spoken long enough.
 
