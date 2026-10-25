@@ -86,6 +86,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   For now, ElevenLabs for hearing and speaking, with the small turn models running locally, Luis's approval:
   if research measures fully local in the browser as good on the Mac and the iPhone, voice switches over completely.
 - Improving voice needs data from its use, which users share by opting in, off by default, Luis's decision.
+  First, a switch on the page sends its trace into the session itself, as a voice entry, for the person's own agent to read and fix voice from, with Luis's approval:
+  a general thing, which for now mostly Luis uses, with his agents fixing voice.
 
 ## Open
 
