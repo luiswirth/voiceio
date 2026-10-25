@@ -14,9 +14,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
     The agent knows them, and writes for being heard while the speaker is on.
   - What was heard of an interrupted message:
     "Seen" is per entry, and a message cut off was heard only in part.
-- Spoken and typed are one message from the person, Luis's approval:
-  Voice adds only that it was spoken, so it may be misheard, and what the person heard of the agent's messages.
-  byoa's voice extension defines both, and a harness such as Hivemind delivers a spoken message as it does a typed one.
+- Spoken and typed are one message from the person, Luis's approval.
 - The person's voice stops the agent's speaking, never its work, Luis's approval:
   Speaking pauses the voice, and sending drops every message not yet heard to its end, each reported with what was heard of it.
   Stopping the agent is a deliberate act of its own.
