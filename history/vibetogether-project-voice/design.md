@@ -24,6 +24,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - The listener and the speaker are separate parts, each usable alone or both at once:
   the speaker alone gives spoken answers, the listener alone dictation, both a conversation.
   Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
+  The speaker is on by default, Luis's decision.
 - The UX first, the backbone later:
   The page is only the senses, listening and speaking for the agent, with no chat:
   the chat stays in whatever harness the person already uses.
