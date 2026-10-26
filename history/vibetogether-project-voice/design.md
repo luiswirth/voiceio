@@ -126,6 +126,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Which local models, and when they are as good as ElevenLabs:
   measured on the Mac and the iPhone.
   Mistral's Voxtral 3 is a candidate to look at.
+  English is what counts for now, Luis's decision: "tbh don't worry about german so much. english suffices."
 - The runtime, preferably on WebGPU:
   ONNX Runtime Web, if it is the best choice, but Luis is not married to it: something else, or custom, is open.
 
