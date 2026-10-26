@@ -418,3 +418,31 @@ Also fixed: a voice numbered while an earlier one had no number yet came out as 
 
 Still open: Silero may hear the agent's echo as speech, and Scribe is then sent that audio and bills it.
 The `committed` trace event now carries `sent`, the seconds Scribe was sent so far, for measuring this on Luis's sessions.
+
+## 2026-10-26: Survey of local models for the browser
+
+A desk survey by three agents, for fully local voice; nothing run yet. Every number is the maker's or from Chrome, unverified on Safari.
+
+Hearing (speech to text, German and English):
+- Moonshine v2 Small Streaming: 123M, ~165 MB int8, one model per language, MIT. German WER 7.5% (its own test), English 7.84% (Open ASR average). Truly live. Official npm `@moonshine-ai/moonshine-wasm`, on the CPU, needs cross-origin isolation for threads.
+- Parakeet TDT 0.6B v3: one model for 25 European languages, detects the language. German 5.04%, English 4.85% (FLEURS). 1.24 GB fp16 on WebGPU (int8 652 MB on wasm only). CC-BY-4.0. `parakeet.js` on ONNX Runtime Web.
+- Voxtral Mini 4B Realtime: 2.64 GB q4f16, Mac only. Cohere Transcribe and Qwen3-ASR 0.6B: weaker fits.
+
+Shared encoder (USAD2-Small is CC-BY-NC-SA-4.0):
+- WavLM Base+: 95M, MIT, keeps the speaker, in transformers.js, trained on English only.
+- Auden-Voice (Apache-2.0, trained for speaker and emotion) and Dasheng: no ONNX export found.
+- Whether a speech-to-text encoder (Moonshine's) also carries speaker and emotion is unmeasured.
+
+Speaking (text to speech, German and English):
+- Phonon 40m (Gradium, 2026-10-20): 74.6 MB q8, German voices, first audio in milliseconds, streams audio. CC BY-NC 4.0 (gated); only the English 31m is Apache 2.0. npm `phonon-tts`, Rust to wasm, on the CPU; its WebGPU path has an open bug.
+- Pocket TTS German (Kyutai): ~100M, CC BY 4.0, same runtime as Phonon, ~6x real time on an M4 CPU.
+- Supertonic 3: archived. Chatterbox, Qwen3-TTS: too heavy for the iPhone. Piper: robotic, GPL.
+- No small model takes text as it streams in: sentence by sentence. No comparison against ElevenLabs exists.
+
+Runtime:
+- Small always-on models stay on wasm: for tiny models wasm beats WebGPU.
+- ONNX Runtime Web's WebGPU builds crash on Safari 26 (WebKit bug 304810, huge wasm functions); its JSPI build needs Safari 27, untested there. transformers.js always loads the affected build.
+- Recommendation: ONNX Runtime directly, the large models on WebGPU through JSPI, with own WebGPU kernels only for one model it runs badly.
+- iOS limits: the tab is killed at about 1.5–2 GB; Safari's GPU process was seen killed near 300 MB on an iPhone 13.
+
+Measured in real Safari 27.0.1 on the Mac (WebDriver, voice.senses.sh): WebGPU with shader-f16, maxBufferSize 2 GB, JSPI present, not cross-origin isolated.
