@@ -446,3 +446,13 @@ Runtime:
 - iOS limits: the tab is killed at about 1.5–2 GB; Safari's GPU process was seen killed near 300 MB on an iPhone 13.
 
 Measured in real Safari 27.0.1 on the Mac (WebDriver, voice.senses.sh): WebGPU with shader-f16, maxBufferSize 2 GB, JSPI present, not cross-origin isolated.
+
+## 2026-10-26: First measurements of the candidates in Safari
+
+`just bench-models` in voice: Safari Technology Preview 27.0 on the Mac, driven through WebDriver, the page served from the server over the tailnet, cross-origin isolated. Each model through its makers' browser package, first load into an emptied browser, then from cache. Hearing on 8 German clips (Multilingual LibriSpeech) and 8 English (LibriSpeech test-clean), read speech.
+
+- Moonshine Small Streaming, English (`@moonshine-ai/moonshine-wasm` 0.1.5): 165 MB, loads in 9 s, 0.2 s cached; WER 5.3%, 15x real time.
+- Moonshine Small Streaming, German: no browser build. The package's catalog has small and medium streaming in English only; `moonshine-ai/moonshine-streaming-small-de` is only safetensors for transformers.
+- Parakeet TDT 0.6B v3 (`parakeet.js` 1.4.4, ONNX Runtime Web 1.24.1): fails in every form. fp32 on WebGPU (2.4 GB) crashes the tab; fp16 on WebGPU (1.2 GB) fails with `bad_alloc`; int8 on wasm (650 MB) with "Load failed" once downloaded. The package passes the whole model through wasm memory.
+- Phonon 31m, English (`phonon-tts` 0.4.0): 65 MB, loads in 5 s, 0.3 s cached. First audio 10–13 ms on the CPU (3 threads), 35–50 ms on WebGPU; about 15x real time on both.
+- Phonon 40m German and Pocket TTS are gated on Hugging Face: not measured yet.
