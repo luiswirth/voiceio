@@ -458,3 +458,21 @@ Measured in real Safari 27.0.1 on the Mac (WebDriver, voice.senses.sh): WebGPU w
 - Phonon 40m German (gated, fetched with Luis's token and served by the bench): 75 MB, loads in 4.4 s, 0.2 s cached. First audio 11–22 ms on the CPU, about 50 ms on WebGPU; 13–14x real time.
 - Pocket TTS German (`kyutai/pocket-tts-without-voice-cloning`, not gated, CC BY 4.0), through `phonon-tts`: Kyutai publishes no `config.json`, so the bench writes one, Pocket TTS English's from `phonon-tts`'s tests, which matches its `german.yaml`. It also drops two tensors only voice cloning uses, which `phonon-tts` sizes wrongly for this model. Kyutai's weights are bf16 only: 225 MB, loads in 11–13 s, first audio 25–53 ms, 7–8x real time on the CPU. Made into q8 with `phonon-tts`'s `quantize`: 135 MB, loads in 8 s, first audio 20–39 ms and 8–12x real time on the CPU, about 40 ms and 11–14x on WebGPU. A transcription of its audio reads back the sentences.
 - The bench's earlier runs never emptied the browser: a first load after the first candidate of a run read the cache. Only Phonon's WebGPU loads came after another candidate, and none of their load times are quoted above. Measured again: Phonon 31m on WebGPU loads in 4–6 s, 40m German in 3.6 s, first audio unchanged.
+
+## 2026-10-26: Moonshine loses accuracy to its voice detection, and ElevenLabs on the same clips
+
+Moonshine's `transcribe()` cuts a clip into lines at the pauses its voice detection finds, and transcribes each line alone. That is what cost German its accuracy, and English too, not the export or the runtime: Moonshine's native library (Python `moonshine-voice` 0.1.5) with the same files gives the same 21.3%. Without the voice detection (`vad_threshold` 0, `vad_max_segment_duration` 30), a clip is one line; it then needs about a second of silence after it, or its last word is lost. Feeding the audio in 0.1 s chunks through a stream gives the same numbers as one call, so streaming costs nothing. Candidates `moonshine-small-{en,de}-whole`.
+
+WER on the bench's clips (8 German from MLS, 8 English from LibriSpeech):
+
+| | German | English |
+|---|---|---|
+| Moonshine Small, cut into lines (Safari) | 21.9% | 5.3% |
+| Moonshine Small, whole (Safari) | 15.7% | 1.6% |
+| Moonshine Small German, whole, unquantized (native) | 14.0% | |
+| Moonshine Small German, float checkpoint in Transformers | 12.4% | |
+| ElevenLabs Scribe v2 (batch API) | 10.1% | 1.6% |
+
+Whole, it runs at 16–17x real time in Safari for German, 13–14x for English. English matches Scribe; German stays behind it.
+
+FluidVoice's models: its default is Parakeet TDT v3, which fails in Safari (above); its Nemotron 3.5 ASR streaming (NVIDIA, 600M, German included, OpenMDW license) is the same size, so it likely fails the same way. FluidVoice is native.
