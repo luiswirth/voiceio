@@ -486,3 +486,5 @@ FluidVoice's models: its default is Parakeet TDT v3, which fails in Safari (abov
 - Phonon 31m English on WebGPU: loads in 8.6 s, 0.8 s cached; first audio 32–69 ms, 12–13x real time.
 
 No tab was killed.
+
+Hearing and speaking loaded together (`moonshine-small-en-whole+phonon-31m-en-…`, a page holding both, as voice does): 231 MB stored, first load 16–20 s, each as fast as alone, on the Mac and the iPhone. On the iPhone, with Phonon on WebGPU, the page crashes while loading when it is opened again right after the first page with both models, three times out of three; after 15 s on a blank page it loads in 1.2 s and runs. With Phonon on the CPU it reloads at once without a crash (1.2 s). So the memory of the page before is likely not freed yet, and a person reloading voice could hit this.
