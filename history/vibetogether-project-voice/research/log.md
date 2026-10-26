@@ -455,4 +455,5 @@ Measured in real Safari 27.0.1 on the Mac (WebDriver, voice.senses.sh): WebGPU w
 - Moonshine Small Streaming, German: no browser build. The package's catalog has small and medium streaming in English only; `moonshine-ai/moonshine-streaming-small-de` is only safetensors for transformers.
 - Parakeet TDT 0.6B v3 (`parakeet.js` 1.4.4, ONNX Runtime Web 1.24.1): fails in every form. fp32 on WebGPU (2.4 GB) crashes the tab; fp16 on WebGPU (1.2 GB) fails with `bad_alloc`; int8 on wasm (650 MB) with "Load failed" once downloaded. The package passes the whole model through wasm memory.
 - Phonon 31m, English (`phonon-tts` 0.4.0): 65 MB, loads in 5 s, 0.3 s cached. First audio 10–13 ms on the CPU (3 threads), 35–50 ms on WebGPU; about 15x real time on both.
-- Phonon 40m German and Pocket TTS are gated on Hugging Face: not measured yet.
+- Phonon 40m German (gated, fetched with Luis's token and served by the bench): 75 MB, loads in 4.4 s, 0.2 s cached. First audio 11–22 ms on the CPU, about 50 ms on WebGPU; 13–14x real time.
+- Pocket TTS German: not measured yet. Its repository has weights and tokenizer per language but no `config.json`, which `phonon-tts` requires.
