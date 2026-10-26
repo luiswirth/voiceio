@@ -476,3 +476,13 @@ WER on the bench's clips (8 German from MLS, 8 English from LibriSpeech):
 Whole, it runs at 16–17x real time in Safari for German, 13–14x for English. English matches Scribe; German stays behind it.
 
 FluidVoice's models: its default is Parakeet TDT v3, which fails in Safari (above); its Nemotron 3.5 ASR streaming (NVIDIA, 600M, German included, OpenMDW license) is the same size, so it likely fails the same way. FluidVoice is native.
+
+## 2026-10-26: English on the iPhone
+
+`just bench-models iphone` on Luis's iPhone over its cable (iOS 18.7, Safari 27.0.1): cross-origin isolated, WebGPU with shader-f16, max buffer 1 GB. Each candidate alone in the tab; hearing and speaking loaded together is not measured yet.
+
+- Moonshine Small English, whole: 165 MB, first load 27 s, 0.6 s cached; WER 1.6%, as on the Mac; 6x real time.
+- Phonon 31m English on the CPU (3 threads): 65 MB, loads in 6.4 s, 0.6 s cached; first audio 27–49 ms, about 6x real time.
+- Phonon 31m English on WebGPU: loads in 8.6 s, 0.8 s cached; first audio 32–69 ms, 12–13x real time.
+
+No tab was killed.
