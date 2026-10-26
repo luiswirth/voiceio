@@ -76,10 +76,11 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   So agents get as much introspection as they need, use the voice mode fully themselves to judge how it performs,
   and improve it objectively, by measurements and specs, and by reasoning about the best setup.
   Whatever an agent learns while talking with Luis in voice mode, it acts on or records right away.
-- Whether local speech models ever replace ElevenLabs is open:
-  byoa-voice may stay on ElevenLabs.
+- Fully local in the browser is the direction, Luis's decision:
+  every model runs on the person's own device, the best shape for a product, its virality and its usability.
   A setup running fully locally in the browser is much more reassuring to users,
-  with far fewer privacy concerns, which may be reason enough to build it eventually.
+  with far fewer privacy concerns, and needs no API key, which with ElevenLabs is a hassle.
+  ElevenLabs stays until local measures as good.
 - One mind behind the voice:
   The person speaks directly with the one agent, the LLM they work with,
   never with a separate voice agent that passes things on to it.
@@ -122,12 +123,11 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 
 ## Open
 
-- The backbone, for a product people use:
-  only ElevenLabs with better turn ending, fully local models in the browser, or a combination.
-  Local models have a big data security benefit and need no API key;
-  ElevenLabs is very high quality, but the key is a hassle.
-  If local models get as good as ElevenLabs, all local is far more interesting.
+- Which local models, and when they are as good as ElevenLabs:
+  measured on the Mac and the iPhone.
   Mistral's Voxtral 3 is a candidate to look at.
+- The runtime, preferably on WebGPU:
+  ONNX Runtime Web, if it is the best choice, but Luis is not married to it: something else, or custom, is open.
 
 ## Repository
 
