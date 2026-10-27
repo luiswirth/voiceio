@@ -488,3 +488,13 @@ FluidVoice's models: its default is Parakeet TDT v3, which fails in Safari (abov
 No tab was killed.
 
 Hearing and speaking loaded together (`moonshine-small-en-whole+phonon-31m-en-…`, a page holding both, as voice does): 231 MB stored, first load 16–20 s, each as fast as alone, on the Mac and the iPhone. On the iPhone, with Phonon on WebGPU, the page crashes while loading when it is opened again right after the first page with both models, three times out of three; after 15 s on a blank page it loads in 1.2 s and runs. With Phonon on the CPU it reloads at once without a crash (1.2 s). So the memory of the page before is likely not freed yet, and a person reloading voice could hit this.
+
+## 2026-10-27: local voice in the page
+
+Built into voice (byoa-voice e49f478, live at voice.senses.sh): Moonshine Small Streaming English hears, whole and without its voice detection, with a second of silence after each segment; Phonon 31m English speaks, on the CPU, because of the reload crash with WebGPU.
+
+- moonshine-wasm 0.1.5 is a threaded build: without cross-origin isolation it fails to load at all (`SharedArrayBuffer transfer requires self.crossOriginIsolated`), not on one thread. So the page now sends COOP and COEP. Everything it loads from another origin is fetched with CORS (ElevenLabs, the relay, the models), so nothing else changed. ONNX Runtime's turn and speaker models stay on one thread, as set in their workers.
+- Its browser build refuses `compute_word_timestamps`, so there are no word times: each line counts as one word, timed by the line.
+- Phonon gives no alignment, so each sentence is spoken on its own, and its characters are spread evenly over its audio once it is done.
+- `just bench turns`, the five-turn scenario through Chromium's fake microphone: local (`ENGINE=local`) and ElevenLabs both send all five turns once, word for word, ending 1.0–1.7 s after the speech, the same for both. Moonshine wrote "Ok" where Scribe wrote "Okay". Phonon read each of the agent's answers. Moonshine's first load in the bench took about 10 s, before the microphone opens.
+- Not measured yet: local voice in Safari on the Mac and the iPhone in the page itself, and whether Moonshine hears worse while Phonon speaks on the CPU at once.
