@@ -76,6 +76,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   So agents get as much introspection as they need, use the voice mode fully themselves to judge how it performs,
   and improve it objectively, by measurements and specs, and by reasoning about the best setup.
   Whatever an agent learns while talking with Luis in voice mode, it acts on or records right away.
+  Agents fix voice's shortcomings autonomously, Luis's decision: "it must be principled and thoughtful. no hacks and no regressions".
 - Fully local in the browser is the direction, Luis's decision:
   every model runs on the person's own device, the best shape for a product, its virality and its usability.
   A setup running fully locally in the browser is much more reassuring to users,
