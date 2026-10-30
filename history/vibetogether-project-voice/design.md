@@ -44,7 +44,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   - An agent builds it autonomously, tests each mode itself, and Luis gives quick feedback on what it produces.
 - The ElevenLabs version comes first.
   Turn detection runs locally, if it is lightweight.
-- It is served at `voice.agentic.lwirth.com`.
+- It is served at `voice.agentics.lwirth.com`.
   Luis tests and uses it there himself first, then his friends; no advertising yet.
   Before his friends, its UX and UI get much better.
 - A voice skill for Luis's own setup comes soon, once everything follows polylogue's current design:
