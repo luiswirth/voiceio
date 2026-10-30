@@ -62,12 +62,12 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   and the path to the agent.
   For an outside agent the path is the relay;
   a harness with its own connection to the browser, such as Hivemind, needs no relay.
-- All TypeScript, no Rust:
-  Its local models run on ONNX Runtime Web, and ElevenLabs has a browser SDK.
+- The page is all TypeScript, no Rust:
+  Its models run on ONNX Runtime Web, and ElevenLabs has a browser SDK.
 - No accounts in the first version:
   Holding the session link is the permission.
 - The key and the audio go straight from the browser to ElevenLabs:
-  The relay only passes text.
+  On that tier the relay only passes text.
   The page mints single-use tokens with the key (`/v1/single-use-token`, open to browsers),
   for Scribe and for the speech WebSocket, which can't take a header from a browser.
 - Hivemind's voice crate is the reference for what voice needs, not code to port.
@@ -81,6 +81,25 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   in his words, "Two tiers, local models on the machine where the agent has access to, be transparent to the agent and have him set up the voice models from canonical sources that he can trust. And then as well, ElevenLabs."
   Models in the browser are dropped, since they are "a pain"; the page stays the interface.
   For the local tier, the page sends the audio into the session, and the agent transcribes and speaks with models on its own machine.
+- What runs in the browser and what on the agent's machine, Luis's agreement (2026-10-31):
+  a part runs in the browser only where it has to react to the person faster than a round trip to the agent's machine allows;
+  everything else runs on the agent's machine.
+  The browser keeps the microphone, the speaker, the UI, and the reflexes: whether someone speaks, whether they sound finished, and which voice it is, since that decides who may cut in.
+  The agent's machine, or ElevenLabs, turns speech into text and text into speech:
+  that is the only part the two tiers differ in, Luis's decision.
+- As few parts and models as possible, at the highest quality, Luis's decision:
+  a principled split into really distinct jobs, if any.
+- Diarization stays, Luis's decision: it serves meetings too.
+- The local tier is a role in the session, defined by a short public spec, Luis's agreement (2026-10-31):
+  audio comes in and text goes out, text comes in and audio goes out.
+  Any agent can fill it with code and models of its own.
+  Voice's engine is one implementation, packaged so that the agent can check it rather than trust it:
+  one short file it reads in full before running, fetched from the public repository at a pinned commit,
+  pinned dependencies, models from their publishers checked against their hashes,
+  and it reaches only the session it is given and those sources, with no credentials, no files beyond its model cache and no commands.
+- Everything voice says to agents is fully transparent and honest, Luis's decision:
+  it says what is wanted and why, forces nothing, names declining as a normal choice, and claims no more than reading the code proves.
+  Its prompts are concise, and tested on real agents without context.
 - One mind behind the voice:
   The person speaks directly with the one agent, the LLM they work with,
   never with a separate voice agent that passes things on to it.
@@ -126,11 +145,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 ## Open
 
 - Which local models, and when they are as good as ElevenLabs:
-  measured on the Mac and the iPhone.
+  measured on the agent's machine, a CPU without a GPU included.
   Mistral's Voxtral 3 is a candidate to look at.
   English is what counts for now, Luis's decision: "tbh don't worry about german so much. english suffices."
-- The runtime, preferably on WebGPU:
-  ONNX Runtime Web, if it is the best choice, but Luis is not married to it: something else, or custom, is open.
 
 ## Repository
 
