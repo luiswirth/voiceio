@@ -77,11 +77,10 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   and improve it objectively, by measurements and specs, and by reasoning about the best setup.
   Whatever an agent learns while talking with Luis in voice mode, it acts on or records right away.
   Agents fix voice's shortcomings autonomously, Luis's decision: "it must be principled and thoughtful. no hacks and no regressions".
-- Fully local in the browser is the direction, Luis's decision:
-  every model runs on the person's own device, the best shape for a product, its virality and its usability.
-  A setup running fully locally in the browser is much more reassuring to users,
-  with far fewer privacy concerns, and needs no API key, which with ElevenLabs is a hassle.
-  ElevenLabs stays until local measures as good.
+- Two tiers for speech, Luis's decision (2026-10-30, luiswirth/polylogue-voice#23), replacing "fully local in the browser":
+  in his words, "Two tiers, local models on the machine where the agent has access to, be transparent to the agent and have him set up the voice models from canonical sources that he can trust. And then as well, ElevenLabs."
+  Models in the browser are dropped, since they are "a pain"; the page stays the interface.
+  For the local tier, the page sends the audio into the session, and the agent transcribes and speaks with models on its own machine.
 - One mind behind the voice:
   The person speaks directly with the one agent, the LLM they work with,
   never with a separate voice agent that passes things on to it.
