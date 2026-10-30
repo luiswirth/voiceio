@@ -1,4 +1,4 @@
-# byoa-voice
+# polylogue-voice
 
 Hivemind's voice mode, made harness-agnostic as its own client.
 
@@ -8,7 +8,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   The agent sends its reply to the page,
   and the page sends what the person says back to the agent.
   So the page must be able to wake the agent.
-- A protocol on chat's, which is on the byoa transport:
+- A protocol on chat's, which is on the polylogue transport:
   It adds entries of its own types, and needs no change below it.
   - The person's modes, which listener and speaker are on:
     The agent knows them, and writes for being heard while the speaker is on.
@@ -18,7 +18,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - The person's voice stops the agent's speaking, never its work, Luis's approval:
   Speaking pauses the voice, and sending drops every message not yet heard to its end, each reported with what was heard of it.
   Stopping the agent is a deliberate act of its own.
-- byoa-voice is a component: the listener and the speaker, with voice's protocol.
+- polylogue-voice is a component: the listener and the speaker, with voice's protocol.
   A chat page includes it, Hivemind can too.
   People use it next to their harness's UI, not as a chat.
 - The listener and the speaker are separate parts, each usable alone or both at once:
@@ -47,11 +47,11 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - It is served at `voice.agentic.lwirth.com`.
   Luis tests and uses it there himself first, then his friends; no advertising yet.
   Before his friends, its UX and UI get much better.
-- A voice skill for Luis's own setup comes soon, once everything follows byoa's current design:
+- A voice skill for Luis's own setup comes soon, once everything follows polylogue's current design:
   through it his agents start a voice session themselves.
-- Agent first, as byoa has it:
+- Agent first, as polylogue has it:
   The person first gives their agent control, and the agent then provides the ElevenLabs key itself.
-  It sends the key encrypted to the page's public key, as byoa's secrets go.
+  It sends the key encrypted to the page's public key, as polylogue's secrets go.
   Encryption is optional, so the page also takes the key typed in, for an agent that can't send it.
 - The devices voice targets are iPhones and Macs, with the speaker or AirPods, Luis's decision: his own setup, and the most common one.
 - Nice, elegant, lightweight and minimal throughout.
@@ -135,7 +135,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 
 ## Repository
 
-byoa-voice starts as a fresh public repository, with no history from its predecessors.
+polylogue-voice starts as a fresh public repository, with no history from its predecessors.
 dotvoice (an on-device voice mode over ACP) and hivemind-voice are private,
 and publishing their history could expose what should stay private.
 Their research is in `research`, and both are archived on GitHub.
