@@ -90,6 +90,19 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - As few parts and models as possible, at the highest quality, Luis's decision:
   a principled split into really distinct jobs, if any.
 - Diarization stays, Luis's decision: it serves meetings too.
+- The jobs, each named for what it does, never for its method, and each done one way only, Luis's decision:
+  speech detection, turn-end detection and diarization in the browser,
+  transcription and speech synthesis in the tier.
+  A voice fingerprint is diarization's means, the vector of a stretch of speech.
+- The stretch is listening's one unit, Luis's approval:
+  speech detection cuts the person's speech at its pauses,
+  and each stretch gets a voice fingerprint and a transcript, in both tiers.
+- Echo is handled by diarization, Luis's approval:
+  it knows the voice the speaker plays as the agent's, which never cuts in.
+  Nothing matches echo by its text.
+- Perception is kept apart from policy, Luis's decision:
+  the core collects the raw information and processes it, such as stretches, voices, transcripts and how finished a pause sounds;
+  what is done with it, such as when to send and how the person's interruptions are handled, is the UX, a separate responsibility.
 - The local tier is a role in the session, defined by a short public spec, Luis's agreement (2026-10-31):
   audio comes in and text goes out, text comes in and audio goes out.
   Any agent can fill it with code and models of its own.
