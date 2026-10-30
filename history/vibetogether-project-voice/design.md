@@ -113,6 +113,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Everything voice says to agents is fully transparent and honest, Luis's decision:
   it says what is wanted and why, forces nothing, names declining as a normal choice, and claims no more than reading the code proves.
   Its prompts are concise, and tested on real agents without context.
+- What an agent has to read and understand to trust voice is as little as possible, an invariant, Luis's decision:
+  so that it sets everything up quickly.
 - One mind behind the voice:
   The person speaks directly with the one agent, the LLM they work with,
   never with a separate voice agent that passes things on to it.
@@ -160,7 +162,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Which local models, and when they are as good as ElevenLabs:
   measured on the agent's machine, a CPU without a GPU included.
   Mistral's Voxtral 3 is a candidate to look at.
-  English is what counts for now, Luis's decision: "tbh don't worry about german so much. english suffices."
+  English is what counts, Luis's decision: "tbh don't worry about german so much. english suffices." Models are picked by their English alone: "if german comes for free, that's great, but do not use something just because it supports german."
 
 ## Repository
 
