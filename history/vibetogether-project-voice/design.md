@@ -113,6 +113,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Everything voice says to agents is fully transparent and honest, Luis's decision:
   it says what is wanted and why, forces nothing, names declining as a normal choice, and claims no more than reading the code proves.
   Its prompts are concise, and tested on real agents without context.
+- The engine runs on any machine the agent can act on, not only where the agent itself runs, Luis's insight (2026-10-31):
+  a harness such as anima can start it on any of its environments, such as a Mac with its GPU.
+  In his words, one of the first really nice examples of how the parts of Ag² compose.
 - What an agent has to read and understand to trust voice is as little as possible, an invariant, Luis's decision:
   so that it sets everything up quickly.
 - One mind behind the voice:
