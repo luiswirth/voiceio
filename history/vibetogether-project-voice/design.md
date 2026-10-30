@@ -105,6 +105,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   what is done with it, such as when to send and how the person's interruptions are handled, is the UX, a separate responsibility.
 - The local tier is a role in the session, defined by a short public spec, Luis's agreement (2026-10-31):
   audio comes in and text goes out, text comes in and audio goes out.
+  The engine is a participant of its own in the session, which the page and the agent share anyway, Luis's approval (2026-10-31):
+  its extension, `engine`, is specified in voice's `public/engine.md`.
   Any agent can fill it with code and models of its own.
   Voice's engine is one implementation, packaged so that the agent can check it rather than trust it:
   one short file it reads in full before running, fetched from the public repository at a pinned commit,
