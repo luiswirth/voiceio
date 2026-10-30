@@ -90,10 +90,10 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 
 - One very good implementation that covers everything, Luis's decision:
   not several kinds of voice mode, or backends, maintained side by side.
-  For now, ElevenLabs for hearing and speaking, with the small turn models running locally, Luis's approval:
-  if research measures fully local in the browser as good on the Mac and the iPhone, voice switches over completely.
-  Until then the person chooses between ElevenLabs and local on the page, Luis's approval, and the UI and logic properly support the choice, Luis's decision:
-  ElevenLabs stays until Luis prefers local in his own use, then it goes.
+  The two speech tiers fit this, Luis's judgment (2026-10-30):
+  they exist "because of quality differences and what is available to each user... a tradeoff between quality and cost."
+  The person chooses between ElevenLabs and local on the page, and the UI and logic properly support the choice, Luis's decision:
+  "if the local models are good enough maybe elevenlabs gets dropped."
 - Improving voice needs data from its use, which users share by opting in, off by default, Luis's decision.
   First, a switch on the page sends its trace into the session itself, as a voice entry, for the person's own agent to read and fix voice from, with Luis's approval:
   a general thing, which for now mostly Luis uses, with his agents fixing voice.
