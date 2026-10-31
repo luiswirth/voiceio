@@ -139,6 +139,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   about half the errors on stretches of 1–2 s, at about 2.5 times the time.
 - The engine fetches its models from Hugging Face, which is canonical, Luis's decision (2026-10-31):
   its files come unpacked, so the first start isn't held up by unpacking a release archive.
+- The engine's requirements are as generic and canonical as possible, so the setup is simple and works almost anywhere, Luis's decision (2026-10-31):
+  in his words, "let's not do any clusterfuck, just nice and simple".
+  So it needs Python, not a particular tool such as uv.
 - Turn-taking is as instantaneous as possible, voice's case of the instantaneous exchange in polylogue's design, Luis's view (2026-10-31):
   nothing either side says is missed, and both can cut each other off at any point.
   It is hard, since models write to the end before they send, and can't be properly interrupted while streaming.
