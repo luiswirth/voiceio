@@ -203,6 +203,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   The page shows who is speaking right now, by name, Luis's decision.
 - Voice is each person's ears and mouth toward the agents, never a channel between people, Luis's agreement (2026-10-31, "for now"):
   each page sends its person's words to the session and reads out only the agents, never other people.
+- The UI has one split, who, Luis's agreement (2026-10-31): listening is always the person and speaking always an agent, so the person is orange, on the left, words and microphone, and the agents blue, on the right, each in its own shade.
+  So any number of people and agents works, with nothing forbidden.
 - Each agent speaks with a voice of its own, Luis's decision (2026-10-31): "seperate voices per agents is a must, i think. everything else is confusing."
   The transcript's tags stay numbers, what the page heard, and the name lives only in the mapping, at Luis's leaving it to the agent.
 - The languages the listener expects are a setting on the page, automatic by default, Luis's approval:
