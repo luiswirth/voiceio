@@ -31,6 +31,7 @@ Where a number comes from outside, the source is named; the rest are targets set
   whatever is important to them reaches them naturally through the UX, never overwhelming, always empowering.
   Who is present, and joining and leaving, are clean and apparent, such as being left alone once the agent leaves.
 - The modes are as consistent as possible: text, Send, Delete and listening look and work the same in each, principled rather than random around the bar.
+- A button does only what it says: clicking "copy prompt" to jump to a new page is unintuitive, Luis (2026-10-31).
 - Barge-in must not be too sensitive:
   as the person starts talking, the agent's voice first gets quieter, and stops only once they have spoken long enough.
 
