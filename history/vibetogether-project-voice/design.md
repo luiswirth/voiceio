@@ -37,6 +37,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
     Each mode makes sense on its own, and all of them work great.
   - Listening ends a turn automatically or by hand, in transcription and in conversation alike:
     the switch between the two belongs to the listening part of the UI.
+    It decides only whether a turn is sent on its own: the microphone always means listening or not, never recording a message, Luis's agreement (2026-10-31).
   - The UI shows listening and speaking as two separate parts that combine into conversation,
     so it composes as the modes do.
   - A transcript is never lost, and the person never loses control over their speech:
