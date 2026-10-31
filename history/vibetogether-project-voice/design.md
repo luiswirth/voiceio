@@ -135,6 +135,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - The engine's speech synthesis is Kokoro, through sherpa-onnx, Luis's decision (2026-10-31):
   in his blind test no local model clearly won, and Kokoro shares its runtime with the transcription and is close to canonical.
   Which synthesis he actually likes best is checked again once voice is built.
+- The voice fingerprint is ReDimNet2 b3, trained on VoxBlink2, VoxCeleb2 and CN-Celeb, replacing CAM++, Luis's approval (2026-10-31), as long as it is still fast enough:
+  about half the errors on stretches of 1–2 s, at about 2.5 times the time.
 - The engine fetches its models from Hugging Face, which is canonical, Luis's decision (2026-10-31):
   its files come unpacked, so the first start isn't held up by unpacking a release archive.
 - One mind behind the voice:
