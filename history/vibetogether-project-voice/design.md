@@ -132,6 +132,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - The page has three states, Luis's decision (2026-10-31): onboarding, on every visit, where the person chooses between local and ElevenLabs and copies the prompt; waiting for the agent; and talking.
   Joining and leaving are symmetric: an agent joining moves waiting to talking, and its leaving moves talking back to waiting, never to a state of its own.
   A reload is no new visit: it keeps the session's state, so talking stays talking, Luis's decision (2026-10-31).
+  Copying the prompt only copies it, never moves to another page, Luis's decision (2026-10-31): "clicking a "copy prompt" button to jump to a new page is unintuitive".
+  So onboarding turns into waiting in place as the agent comes: the tier choice folds away, and the prompt stays.
 - Voice can become permanent for a person, Luis's decision (2026-10-31):
   agents.md suggests that the agent consider offering it, never instructs it, and only the agent suggests it, not the page.
   A permanent setup is a small skill of the person's agent that points at agents.md and holds only what is personal.
