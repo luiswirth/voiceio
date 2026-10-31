@@ -50,6 +50,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - It is served at `voice.agentics.lwirth.com`.
   Luis tests and uses it there himself first, then his friends; no advertising yet.
   Before his friends, its UX and UI get much better.
+  It is ready for Ben and Tristan, Luis's judgment (2026-10-31): "i think we are ready to have ben and tristan use it!!"
 - A voice skill for Luis's own setup comes soon, once everything follows polylogue's current design:
   through it his agents start a voice session themselves.
 - Agent first, as polylogue has it:
