@@ -197,7 +197,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   Once any voice is named, an unnamed one can't; before that, every voice can, so one person alone loses nothing, as the agent proposed.
   It works for any number of people, a meeting too: no voice is special, not even the first, which may be noise.
   The page shows who is speaking right now, by name, Luis's decision.
-- Each participant the page reads out speaks with a voice of its own, Luis's decision (2026-10-31): "use multiple voices".
+- Each agent speaks with a voice of its own, Luis's decision (2026-10-31): "seperate voices per agents is a must, i think. everything else is confusing."
   The transcript's tags stay numbers, what the page heard, and the name lives only in the mapping, at Luis's leaving it to the agent.
 - The languages the listener expects are a setting on the page, automatic by default, Luis's approval:
   never guessed from the browser's languages, since a language missing there would stop being recognized.
