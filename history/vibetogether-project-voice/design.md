@@ -139,9 +139,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   about half the errors on stretches of 1–2 s, at about 2.5 times the time.
 - The engine fetches its models from Hugging Face, which is canonical, Luis's decision (2026-10-31):
   its files come unpacked, so the first start isn't held up by unpacking a release archive.
-- Turn-taking is as instantaneous as possible, a design goal of voice and of agentic setups in general, Luis's view (2026-10-31):
+- Turn-taking is as instantaneous as possible, voice's case of the instantaneous exchange in polylogue's design, Luis's view (2026-10-31):
   nothing either side says is missed, and both can cut each other off at any point.
-  In his words, "if there would be a continuous information stream that is always updating and so there's no units, bigger units of information being shared, we can cut each other off at any point and that would be the best, most natural experience."
   It is hard, since models write to the end before they send, and can't be properly interrupted while streaming.
 - One mind behind the voice:
   The person speaks directly with the one agent, the LLM they work with,
