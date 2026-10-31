@@ -27,6 +27,10 @@ Where a number comes from outside, the source is named; the rest are targets set
   so that voice always seems responsive, even while nothing is said:
   agents take a while to respond, and being kept in the loop is reassuring.
   An agent designs it autonomously.
+- The person is as aware of their situation as an agent is kept of its own:
+  whatever is important to them reaches them naturally through the UX, never overwhelming, always empowering.
+  Who is present, and joining and leaving, are clean and apparent, such as being left alone once the agent leaves.
+- The modes are as consistent as possible: text, Send, Delete and listening look and work the same in each, principled rather than random around the bar.
 - Barge-in must not be too sensitive:
   as the person starts talking, the agent's voice first gets quieter, and stops only once they have spoken long enough.
 
