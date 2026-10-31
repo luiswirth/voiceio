@@ -71,6 +71,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   Its models run on ONNX Runtime Web, and ElevenLabs has a browser SDK.
 - No accounts in the first version:
   Holding the session link is the permission.
+  So the page tells the person plainly that the link is like a password, to share only with people they trust; proper identity comes with polylogue's, Luis's agreement (2026-10-31).
 - The key and the audio go straight from the browser to ElevenLabs:
   On that tier the relay only passes text.
   The page mints single-use tokens with the key (`/v1/single-use-token`, open to browsers),
