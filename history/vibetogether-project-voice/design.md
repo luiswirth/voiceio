@@ -33,6 +33,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   a sophisticated playback bar as in QuickTime, one blob whose buttons compose for listening and speaking, artistic.
   It shows only what the person is saying and has not sent yet, never the agent's words:
   those belong to the harness, and the person shouldn't need to look at the page.
+  The agent's words may show too, Luis's decision (2026-10-31), after Tristan's feedback: "agent's words is fine. bau einfach keinen ganzen chat."
   - Three modes: read aloud (speaking only), dictation (listening only), and conversation (both),
     which is built as much as possible from the other two.
     Each mode makes sense on its own, and all of them work great.
