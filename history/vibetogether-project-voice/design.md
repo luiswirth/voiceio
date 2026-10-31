@@ -135,6 +135,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - The engine's speech synthesis is Kokoro, through sherpa-onnx, Luis's decision (2026-10-31):
   in his blind test no local model clearly won, and Kokoro shares its runtime with the transcription and is close to canonical.
   Which synthesis he actually likes best is checked again once voice is built.
+- The engine fetches its models from Hugging Face, which is canonical, Luis's decision (2026-10-31):
+  its files come unpacked, so the first start isn't held up by unpacking a release archive.
 - One mind behind the voice:
   The person speaks directly with the one agent, the LLM they work with,
   never with a separate voice agent that passes things on to it.
