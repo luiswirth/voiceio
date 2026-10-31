@@ -170,6 +170,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   First, a switch on the page sends its trace into the session itself, as a voice entry, for the person's own agent to read and fix voice from, with Luis's approval:
   a general thing, which for now mostly Luis uses, with his agents fixing voice.
   The person's audio is shared the same way, by opting in, and Luis opts in, Luis's decision.
+  Sharing the trace is a debugging option, marked as one, Luis's decision (2026-10-31).
+  Others share theirs with Luis as a file the page downloads and they send him, never through a public feature, Luis's decision (2026-10-31):
+  a public way in that his agents read would invite prompt injection, so he decides what reaches them.
 
 - Full speaker diarization, Luis's decision:
   everything the listener hears is tagged by voice, with a number or some identifier that stays persistent.
