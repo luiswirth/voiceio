@@ -129,6 +129,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   In his words, "if the users need to wait on their agent, they become impatient and it's untransparent what the agent does."
   So how fast the engine installs matters a lot, Luis's decision, and how fast its models run hardly does,
   since the agent's own turn is by far the slowest part of a reply.
+- Voice can become permanent for a person, Luis's decision (2026-10-31):
+  agents.md suggests that the agent consider offering it, never instructs it, and only the agent suggests it, not the page.
+  A permanent setup is a small skill of the person's agent that points at agents.md and holds only what is personal.
 - The agent narrates each step of the setup, Luis's suggestion:
   a high-level log in very short steps, which voice suggests to it rather than orders.
   Before the engine runs, the log is text on the page.
