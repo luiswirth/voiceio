@@ -129,7 +129,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   In his words, "if the users need to wait on their agent, they become impatient and it's untransparent what the agent does."
   So how fast the engine installs matters a lot, Luis's decision, and how fast its models run hardly does,
   since the agent's own turn is by far the slowest part of a reply.
-- The page has three states, Luis's agreement (2026-10-31): choosing the tier, on a first visit only; waiting for an agent, with the prompt; and talking.
+- The page has three states, Luis's decision (2026-10-31): onboarding, on every visit, where the person chooses between local and ElevenLabs and copies the prompt; waiting for the agent; and talking.
   Joining and leaving are symmetric: an agent joining moves waiting to talking, and its leaving moves talking back to waiting, never to a state of its own.
 - Voice can become permanent for a person, Luis's decision (2026-10-31):
   agents.md suggests that the agent consider offering it, never instructs it, and only the agent suggests it, not the page.
