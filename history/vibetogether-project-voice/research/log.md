@@ -501,7 +501,7 @@ Built into voice (byoa-voice e49f478, live at voice.senses.sh): Moonshine Small 
 
 ## 2026-10-27: the iPhone test, memory and short sounds
 
-Luis tried local voice on his iPhone in Safari (byoa-voice#20, #21, #22, traces and audio in `~/Desktop/voice-iphone-test` on lwirth-server).
+Luis tried local voice on his iPhone in Safari (byoa-voice#20, #21, #22, traces and audio in `recordings/2026-10-27-iphone-test`).
 
 - Memory: Moonshine and ONNX Runtime each create their shared memory with a 4 GiB maximum, Phonon with 2 GiB, and Safari reserves a shared memory's whole maximum up front (WebKit bug 255103, open since iOS 16.4); the iPhone ran out after a few. What each needs, measured in Chromium with `just bench`: Moonshine grows to about 830 MiB on a 30 s segment, its longest, and 607 MiB on short turns; the speaker model's ONNX Runtime to 93 MiB, turn detection's to 49 MiB. ONNX Runtime's 4 GiB is fixed in its build (`MAXIMUM_MEMORY` in `cmake/onnxruntime_webassembly.cmake`) and its glue ignores Emscripten's `wasmMemory`; Moonshine's glue takes it, through `moduleOptions.factory`. byoa-voice 89a9f2f gives Moonshine 1 GiB that way and ONNX Runtime 256 MiB through a patch of its glue, replacing the stopgap that capped every shared memory. Not yet tried on the iPhone.
 - Replaying the iPhone's audio of the test (`just bench <wav>`) gives the same made-up sentences, so they come from the audio, not the device.
