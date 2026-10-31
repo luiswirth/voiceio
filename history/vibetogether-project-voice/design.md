@@ -42,6 +42,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   - A transcript is never lost, and the person never loses control over their speech:
     the last transcript can always be copied, even once it is gone from the UI, as in FluidVoice.
   - An agent builds it autonomously, tests each mode itself, and Luis gives quick feedback on what it produces.
+  - Settings set once, such as the tier, the voice, the languages, the trace and the sounds, go into a proper settings menu, Luis's decision (2026-10-31).
+    The bar keeps the look of a media player's playback bar, as in QuickTime, if it is principled and nice as a visual style; the UI agent has the freedom to make it great.
 - The ElevenLabs version comes first.
   Turn detection runs locally, if it is lightweight.
 - It is served at `voice.agentics.lwirth.com`.
