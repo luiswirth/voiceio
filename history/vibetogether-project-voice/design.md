@@ -155,6 +155,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   they exist "because of quality differences and what is available to each user... a tradeoff between quality and cost."
   The person chooses between ElevenLabs and local on the page, and the UI and logic properly support the choice, Luis's decision:
   "if the local models are good enough maybe elevenlabs gets dropped."
+  Local is chosen by default on a first visit, Luis's decision (2026-10-31): "local selected by default is good."
 - Improving voice needs data from its use, which users share by opting in, off by default, Luis's decision.
   First, a switch on the page sends its trace into the session itself, as a voice entry, for the person's own agent to read and fix voice from, with Luis's approval:
   a general thing, which for now mostly Luis uses, with his agents fixing voice.
