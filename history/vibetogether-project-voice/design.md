@@ -115,11 +115,26 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Everything voice says to agents is fully transparent and honest, Luis's decision:
   it says what is wanted and why, forces nothing, names declining as a normal choice, and claims no more than reading the code proves.
   Its prompts are concise, and tested on real agents without context.
+  As much as possible is tested with agents, for how the experience feels to them, Luis's wish (2026-10-31).
 - The engine runs on any machine the agent can act on, not only where the agent itself runs, Luis's insight (2026-10-31):
   a harness such as anima can start it on any of its environments, such as a Mac with its GPU.
   In his words, one of the first really nice examples of how the parts of Ag² compose.
 - What an agent has to read and understand to trust voice is as little as possible, an invariant, Luis's decision:
   so that it sets everything up quickly.
+- Setting up takes seconds, Luis's aim (2026-10-31):
+  the person copies the prompt from the page to their agent, and moments later they are talking.
+  In his words, "if the users need to wait on their agent, they become impatient and it's untransparent what the agent does."
+  So how fast the engine installs matters a lot, Luis's decision, and how fast its models run hardly does,
+  since the agent's own turn is by far the slowest part of a reply.
+- The agent narrates each step of the setup, Luis's suggestion:
+  a high-level log in very short steps, which voice suggests to it rather than orders.
+  Before the engine runs, the log is text on the page.
+- The page's UI is complementary to the voice, a building block of its own in the spirit of Agnostic Agentics, Luis's view (2026-10-31):
+  so there is always a sensible use for it, such as a canvas for slides, as in a presentation.
+- The engine's transcription starts with Parakeet v2 int8, in k2-fsa's conversion for sherpa-onnx, Luis's decision (2026-10-31).
+- The engine's speech synthesis is Kokoro, through sherpa-onnx, Luis's decision (2026-10-31):
+  in his blind test no local model clearly won, and Kokoro shares its runtime with the transcription and is close to canonical.
+  Which synthesis he actually likes best is checked again once voice is built.
 - One mind behind the voice:
   The person speaks directly with the one agent, the LLM they work with,
   never with a separate voice agent that passes things on to it.

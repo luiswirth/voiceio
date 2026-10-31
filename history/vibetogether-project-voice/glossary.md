@@ -19,3 +19,4 @@ The terms settled for voice.
 - engine: voice's implementation of the local tier, on the agent's machine
 - heard: what of an interrupted message was played
 - trace
+- narrating: the agent's short log of each step of the setup, for the person waiting
