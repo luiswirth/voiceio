@@ -25,6 +25,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   "polylogue cannot be built into the voice core. the voice core is standalone without any transport or UI/UX. just plain conversational voice mode and its special cases."
   The page with polylogue, and messagent, use it.
   Its edge is audio in and out and text in and out, Luis's agreement: the cues, turn-end detection, ending turns automatically and the listener and speaker modes are inside it; "only the transport and UI is on top."
+  Its interface is an API, Luis's agreement (2026-11-02): "API makes sense, yes."
 - The listener and the speaker are separate parts, each usable alone or both at once:
   the speaker alone gives spoken answers, the listener alone dictation, both a conversation.
   Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
