@@ -21,6 +21,9 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - polylogue-voice is a component: the listener and the speaker, with voice's protocol.
   A chat page includes it, Hivemind can too.
   People use it next to their harness's UI, not as a chat.
+- Voice has a core of its own, Luis's decision (2026-11-02): "the core of voice (conversational voice mode and it's two special cases: dictation and readaloud) need to be proper core componnents."
+  "polylogue cannot be built into the voice core. the voice core is standalone without any transport or UI/UX. just plain conversational voice mode and its special cases."
+  The page with polylogue, and messagent, use it.
 - The listener and the speaker are separate parts, each usable alone or both at once:
   the speaker alone gives spoken answers, the listener alone dictation, both a conversation.
   Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
