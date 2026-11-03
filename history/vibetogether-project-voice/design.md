@@ -27,6 +27,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   Its edge is audio in and out and text in and out, Luis's agreement: the cues, turn-end detection, ending turns automatically and the listener and speaker modes are inside it; "only the transport and UI is on top."
   Its interface is an API, Luis's agreement (2026-11-02): "API makes sense, yes."
   It stays in TypeScript for now, Luis's decision (2026-11-02): "let's consider rewriting the core in rust for the future. let's stay with TS for now".
+  The API is a conversation: the person's audio pushed in, the audio to play pulled out by the host, the agents' messages in, the person's turns, what was heard and the state out, with the tier plugged in; Luis's okay (2026-11-03): "sure i think that seems about right."
 - The listener and the speaker are separate parts, each usable alone or both at once:
   the speaker alone gives spoken answers, the listener alone dictation, both a conversation.
   Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
