@@ -72,8 +72,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Two parts kept apart:
   the voice itself, in the browser,
   and the path to the agent.
-  For an outside agent the path is the relay;
-  a harness with its own connection to the browser, such as Hivemind, needs no relay.
+  The path is the relay, for every harness: "everything should work the same", Luis (2026-10-31).
 - The page is all TypeScript, no Rust:
   Its models run on ONNX Runtime Web, and ElevenLabs has a browser SDK.
 - No accounts in the first version:
