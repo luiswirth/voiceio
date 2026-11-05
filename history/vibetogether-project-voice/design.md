@@ -37,23 +37,28 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - The UX first, the backbone later:
   The page is only the senses, listening and speaking for the agent, with no chat:
   the chat stays in whatever harness the person already uses.
-  It looks like a media controls bar, prominent, with enough settings to set it up and work with it:
-  a sophisticated playback bar as in QuickTime, one blob whose buttons compose for listening and speaking, artistic.
-  It shows the last few turns of each side, the person's words, faded once sent, and the agent's, Luis's decision (2026-10-31): "agent's words is fine. bau einfach keinen ganzen chat."
+  It first looked like a media controls bar, as in QuickTime, and showed the last few turns of each side (2026-10-31);
+  the phone call below replaces both (2026-11-05).
   The whole conversation belongs to the harness, and the person shouldn't need to look at the page.
   - Three modes: read aloud (speaking only), dictation (listening only), and conversation (both),
     which is built as much as possible from the other two.
     Each mode makes sense on its own, and all of them work great.
   - Listening ends a turn automatically or by hand, in transcription and in conversation alike:
-    the switch between the two belongs to the listening part of the UI.
     It decides only whether a turn is sent on its own: the microphone always means listening or not, never recording a message, Luis's agreement (2026-10-31).
-  - The UI shows listening and speaking as two separate parts that combine into conversation,
-    so it composes as the modes do.
+  - The UI no longer shows listening and speaking as two mirrored halves of a bar, Luis's decision (2026-11-05):
+    "let's froget about the mirrored bar. the UI needs to be intuitive, not reflect the symmetry in the implementation."
+    The modes stay as they are in the core.
+  - The page is framed as a phone call, such as iOS's, Luis's idea (2026-11-05).
+    Hang-up leaves, Luis's decision: "i think hang-up should be leave the call. it's pretty obvious and maps nicely onto the voice mode."
+  - No pause, skip or replay of the agent's speech, Luis's decision (2026-11-05): "i've never used this so far and i think it's just confusing. ... in a call you can also not replay something etc."
+  - The page reuses what a phone call's UI already has, wherever it is meaningful, useful and empowering in voice, Luis's decision (2026-11-05): "leverage the users's familiarity with phone calls and make it feel really familiar and put whatever call UI exists to use for our voice mode."
+  - The person's own words show as a live caption; the agent's words don't show, for now (2026-11-05).
+  - Auto-send is open: the UI agent tries something, and Luis refines it later (2026-11-05).
+  - The UI goes from super simple to more complex, step by step, Luis's suggestion (2026-11-05).
   - A transcript is never lost, and the person never loses control over their speech:
     the last transcript can always be copied, even once it is gone from the UI, as in FluidVoice.
   - An agent builds it autonomously, tests each mode itself, and Luis gives quick feedback on what it produces.
   - Settings set once, such as the tier, the voice, the languages, the trace and the sounds, go into a proper settings menu, Luis's decision (2026-10-31).
-    The bar keeps the look of a media player's playback bar, as in QuickTime, if it is principled and nice as a visual style; the UI agent has the freedom to make it great.
 - The ElevenLabs version comes first.
   Turn detection runs locally, if it is lightweight.
 - It is served at `voice.agentics.lwirth.com`.
