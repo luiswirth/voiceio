@@ -52,6 +52,12 @@ Hivemind's voice mode, made harness-agnostic as its own client.
     Hang-up leaves, Luis's decision: "i think hang-up should be leave the call. it's pretty obvious and maps nicely onto the voice mode."
   - No pause, skip or replay of the agent's speech, Luis's decision (2026-11-05): "i've never used this so far and i think it's just confusing. ... in a call you can also not replay something etc."
   - The page reuses what a phone call's UI already has, wherever it is meaningful, useful and empowering in voice, Luis's decision (2026-11-05): "leverage the users's familiarity with phone calls and make it feel really familiar and put whatever call UI exists to use for our voice mode."
+  - The buttons only control the call itself, Luis's decision (2026-11-05): "I want UI for controlling the phone call itself, nothing else."
+    No typing to the agent from the page ("That's absurd"), and no copying a prompt to add another agent.
+    The first version, with only mute, speaker, more and hang-up, is "almost too minimalistic": people are used to a few more buttons on a call.
+  - Two ways to talk, replacing the auto-send switch, at Luis's idea (2026-11-05): hands-free, where a turn is sent as the person pauses, and tap to talk, where the person deliberately starts listening, and ends it with send, or rarely discards it.
+    In his words: "it needs to be deliberate. I want to say, okay, now I want to dictate. And it listens, listens, listens. And then at some point you're done", "I'm fine with anything as long as it's intuitive", and the framing as hands-free "makes sense".
+  - The page is designed from what a person wants to do while in a voice call, Luis's view (2026-11-05): "Just make sure that a person is meeting something familiar and it's immediately sensible ... and it's empowering. ... don't add buttons for stuff that's useless to them or goes against the very core nature" of voice; "writing text is not part of a voicemail and having a chat transcript maybe is not either."
   - The person's own words show as a live caption; the agent's words don't show, for now (2026-11-05).
   - Auto-send is open: the UI agent tries something, and Luis refines it later (2026-11-05).
   - The UI goes from super simple to more complex, step by step, Luis's suggestion (2026-11-05).
