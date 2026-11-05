@@ -63,8 +63,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   - The person's own words show as a live caption; the agent's words don't show, for now (2026-11-05).
   - Auto-send is open: the UI agent tries something, and Luis refines it later (2026-11-05).
   - The UI goes from super simple to more complex, step by step, Luis's suggestion (2026-11-05).
-  - A transcript is never lost, and the person never loses control over their speech:
-    the last transcript can always be copied, even once it is gone from the UI, as in FluidVoice.
+  - The person never loses control over their speech.
+    The page no longer keeps the last transcript to copy, Luis's decision (2026-11-05): "drop "last transcript copy" functionality. it's useless."
   - An agent builds it autonomously, tests each mode itself, and Luis gives quick feedback on what it produces.
   - Settings set once, such as the tier, the voice, the languages, the trace and the sounds, go into a proper settings menu, Luis's decision (2026-10-31).
 - The ElevenLabs version comes first.
