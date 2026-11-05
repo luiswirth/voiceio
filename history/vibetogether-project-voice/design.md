@@ -31,7 +31,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   The API is a conversation: the person's audio pushed in, the audio to play pulled out by the host, the agents' messages in, the person's turns, what was heard and the state out, with the tier plugged in; Luis's okay (2026-11-03): "sure i think that seems about right."
 - The listener and the speaker are separate parts, each usable alone or both at once:
   the speaker alone gives spoken answers, the listener alone dictation, both a conversation.
-  Ending a turn automatically is its own switch, on or off in dictation and in conversation alike.
+  Ending a turn automatically is its own setting in the core, which the page shows as hands-free or tap to talk (2026-11-05).
   The speaker is on by default, Luis's decision.
   The listener is on by default too, once talking starts, Luis's decision (2026-10-31): Safari's prompt for the microphone that this shows is fine.
 - The UX first, the backbone later:
@@ -43,8 +43,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   - Three modes: read aloud (speaking only), dictation (listening only), and conversation (both),
     which is built as much as possible from the other two.
     Each mode makes sense on its own, and all of them work great.
-  - Listening ends a turn automatically or by hand, in transcription and in conversation alike:
-    It decides only whether a turn is sent on its own: the microphone always means listening or not, never recording a message, Luis's agreement (2026-10-31).
+  - Listening ends a turn automatically or by hand, in transcription and in conversation alike.
+    The microphone first meant only listening or not, never recording a message (2026-10-31); tap to talk, below, replaces that (2026-11-05).
   - The UI no longer shows listening and speaking as two mirrored halves of a bar, Luis's decision (2026-11-05):
     "let's froget about the mirrored bar. the UI needs to be intuitive, not reflect the symmetry in the implementation."
     The modes stay as they are in the core.
