@@ -33,7 +33,9 @@ Where a number comes from outside, the source is named; the rest are targets set
 - The modes are as consistent as possible: text, Send, Delete and listening look and work the same in each, principled rather than random around the bar.
 - A button does only what it says: clicking "copy prompt" to jump to a new page is unintuitive, Luis (2026-10-31).
 - The person's words show while they speak, as soon as possible, Luis (2026-10-31): "really my words should arrive and be visible to me as soon as possible".
+  For now the page shows no text of the person's words, Luis's decision (2026-11-05), in voice's design.
 - With auto-send on, the person still sees what was understood, greyed out, so they can check it: that builds trust (Tristan's feedback, Luis's agreement, 2026-10-31).
+  For now the page shows no text of the person's words, Luis's decision (2026-11-05), in voice's design.
 - Barge-in must not be too sensitive:
   as the person starts talking, the agent's voice first gets quieter, and stops only once they have spoken long enough.
 

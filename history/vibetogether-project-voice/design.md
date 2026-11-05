@@ -58,6 +58,8 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   - Two ways to talk, replacing the auto-send switch, at Luis's idea (2026-11-05): hands-free, where a turn is sent as the person pauses, and tap to talk, where the person deliberately starts listening, and ends it with send, or rarely discards it.
     In his words: "it needs to be deliberate. I want to say, okay, now I want to dictate. And it listens, listens, listens. And then at some point you're done", "I'm fine with anything as long as it's intuitive", and the framing as hands-free "makes sense".
   - The page is designed from what a person wants to do while in a voice call, Luis's view (2026-11-05): "Just make sure that a person is meeting something familiar and it's immediately sensible ... and it's empowering. ... don't add buttons for stuff that's useless to them or goes against the very core nature" of voice; "writing text is not part of a voicemail and having a chat transcript maybe is not either."
+  - For now, manual mode is one simple push-to-talk button, Luis's decision (2026-11-05): "we should just put a simple push-to-talk button for now. no delete. no show transcript. just push-to-talk for manual mode. super simple."
+    And the page shows no text of the person's words, "get rid of the text show", which replaces the caption below.
   - The person's own words show as a live caption; the agent's words don't show, for now (2026-11-05).
   - Auto-send is open: the UI agent tries something, and Luis refines it later (2026-11-05).
   - The UI goes from super simple to more complex, step by step, Luis's suggestion (2026-11-05).
