@@ -106,7 +106,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Two tiers for speech, Luis's decision (2026-10-30, luiswirth/polylogue-voice#23), replacing "fully local in the browser":
   in his words, "Two tiers, local models on the machine where the agent has access to, be transparent to the agent and have him set up the voice models from canonical sources that he can trust. And then as well, ElevenLabs."
   Models in the browser are dropped, since they are "a pain"; the page stays the interface.
-  For the local tier, the page sends the audio into the session, and the agent transcribes and speaks with models on its own machine.
+  For the local tier, the agent transcribes and speaks with models on its own machine, through the engine.
 - What runs in the browser and what on the agent's machine, Luis's agreement (2026-10-31):
   a part runs in the browser only where it has to react to the person faster than a round trip to the agent's machine allows;
   everything else runs on the agent's machine.
@@ -129,15 +129,21 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - Perception is kept apart from policy, Luis's decision:
   the core collects the raw information and processes it, such as stretches, voices, transcripts and how finished a pause sounds;
   what is done with it, such as when to send and how the person's interruptions are handled, is the UX, a separate responsibility.
-- The local tier is a role in the session, defined by a short public spec, Luis's agreement (2026-10-31):
+- The local tier is defined by a short public spec, Luis's agreement (2026-10-31):
   audio comes in and text goes out, text comes in and audio goes out.
-  The engine is a participant of its own in the session, which the page and the agent share anyway, Luis's approval (2026-10-31):
-  its extension, `engine`, is specified in voice's `public/engine.md`.
+  Its extension, `engine`, is specified in voice's `public/engine.md`.
   Any agent can fill it with code and models of its own.
+- The engine is no participant of the session, Luis's decision (2026-11-06), replacing "the engine is a participant of its own in the session":
+  a session holds only people and agents; an engine is a library a client runs inside itself,
+  and where it runs on another machine than the client, the two connect over a separate agentwire session that no one else is in.
+  In his words, "let's embrace agentwire." WebRTC only if the relay's latency proves audible.
+  So the page and the engine talk over a pipe of their own, and the agent in the session only sets it up:
+  it creates the pipe, sends its link to the page, and starts the engine with it, as voice's lead agent decided (2026-11-06).
+- Both tiers reach the page as a secret from the agent, encrypted to the page's public key: the ElevenLabs key as `elevenlabs`, the pipe's link as `engine`, as voice's lead agent decided (2026-11-06).
   Voice's engine is one implementation, packaged so that the agent can check it rather than trust it:
   one short file it reads in full before running, fetched from the public repository at a pinned commit,
   pinned dependencies, models from their publishers checked against their hashes,
-  and it reaches only the session it is given and those sources, with no credentials, no files beyond its model cache and no commands.
+  and it reaches only the pipe it is given and those sources, with no credentials, no files beyond its model cache and no commands.
 - Everything voice says to agents is fully transparent and honest, Luis's decision:
   it says what is wanted and why, forces nothing, names declining as a normal choice, and claims no more than reading the code proves.
   Its prompts are concise, and tested on real agents without context.
