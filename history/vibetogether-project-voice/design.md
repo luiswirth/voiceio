@@ -8,7 +8,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   The agent sends its reply to the page,
   and the page sends what the person says back to the agent.
   So the page must be able to wake the agent.
-- A protocol on chat's, which is on the polylogue transport:
+- A protocol on chat's, which is on the agentwire transport:
   It adds entries of its own types, and needs no change below it.
   - The person's modes, which listener and speaker are on:
     The agent knows them, and writes for being heard while the speaker is on.
