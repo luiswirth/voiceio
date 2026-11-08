@@ -1,4 +1,4 @@
-# vibe-together-voice
+# vibetogether-voice
 
 Hivemind's voice mode, made harness-agnostic as its own client.
 
@@ -18,7 +18,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 - The person's voice stops the agent's speaking, never its work, Luis's approval:
   Speaking pauses the voice, and sending drops every message not yet heard to its end, each reported with what was heard of it.
   Stopping the agent is a deliberate act of its own.
-- vibe-together-voice is a component: the listener and the speaker, with voice's protocol.
+- vibetogether-voice is a component: the listener and the speaker, with voice's protocol.
   A chat page includes it, Hivemind can too.
   People use it next to their harness's UI, not as a chat.
 - Voice has a core of its own, Luis's decision (2026-11-02): "the core of voice (conversational voice mode and it's two special cases: dictation and readaloud) need to be proper core componnents."
@@ -26,7 +26,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   The page with Vibe Together, and messagent, use it.
   Its edge is audio in and out and text in and out, Luis's agreement: the cues, turn-end detection, ending turns automatically and the listener and speaker modes are inside it; "only the transport and UI is on top."
   Its interface is an API, Luis's agreement (2026-11-02): "API makes sense, yes."
-  It is the package `voice-core`, in `core/` of vibe-together-voice.
+  It is the package `voice-core`, in `core/` of vibetogether-voice.
   It stays in TypeScript for now, Luis's decision (2026-11-02): "let's consider rewriting the core in rust for the future. let's stay with TS for now".
   The API is a conversation: the person's audio pushed in, the audio to play pulled out by the host, the agents' messages in, the person's turns, what was heard and the state out, with the tier plugged in; Luis's okay (2026-11-03): "sure i think that seems about right."
 - The listener and the speaker are separate parts, each usable alone or both at once:
@@ -103,7 +103,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
   and improve it objectively, by measurements and specs, and by reasoning about the best setup.
   Whatever an agent learns while talking with Luis in voice mode, it acts on or records right away.
   Agents fix voice's shortcomings autonomously, Luis's decision: "it must be principled and thoughtful. no hacks and no regressions".
-- Two tiers for speech, Luis's decision (2026-10-30, luiswirth/vibe-together-voice#23), replacing "fully local in the browser":
+- Two tiers for speech, Luis's decision (2026-10-30, luiswirth/vibetogether-voice#23), replacing "fully local in the browser":
   in his words, "Two tiers, local models on the machine where the agent has access to, be transparent to the agent and have him set up the voice models from canonical sources that he can trust. And then as well, ElevenLabs."
   Models in the browser are dropped, since they are "a pain"; the page stays the interface.
   For the local tier, the agent transcribes and speaks with models on its own machine, through the engine.
@@ -248,7 +248,7 @@ Hivemind's voice mode, made harness-agnostic as its own client.
 
 ## Repository
 
-vibe-together-voice starts as a fresh public repository, with no history from its predecessors.
+vibetogether-voice starts as a fresh public repository, with no history from its predecessors.
 dotvoice (an on-device voice mode over ACP) and hivemind-voice are private,
 and publishing their history could expose what should stay private.
 Their research is in `research`, and both are archived on GitHub.
