@@ -5,7 +5,7 @@ Where a number comes from outside, the source is named; the rest are targets set
 
 ## Luis's thoughts
 
-- An optimally running voice mode is low-key priority number one for any Hivemind redesign on polylogue.
+- An optimally running voice mode is low-key priority number one for any Hivemind redesign on Vibe Together.
 - Voice works as a presentation: the agent speaks, and shows slides in its harness's UI.
   Attention is on what is said, and the slide is to skim while listening:
   headings and keywords only, never full sentences, which Luis can't read while listening.
