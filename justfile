@@ -44,3 +44,13 @@ frames state="agent-speaking":
 # scenario of bench/scenarios.ts in real time and prints the turns it ends.
 core scenario="turns":
     pnpm exec tsx bench/core.ts {{ scenario }}
+
+# Real people's turns, finished and unfinished, from Pipecat's Smart Turn test
+# set, CC BY 4.0, into bench/.cache/clips: `per` of each.
+clips per="150":
+    uv run bench/clips.py {{ per }}
+
+# How turn detection does on the clips of `just clips`: finished turns should
+# end soon, unfinished ones should never be cut off.
+turns:
+    pnpm exec tsx bench/turns.ts
