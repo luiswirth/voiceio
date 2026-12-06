@@ -5,6 +5,7 @@ description: "VoiceIO: an agent's ear and mouth, a microphone and a speaker thro
 # VoiceIO
 
 - VoiceIO is a product again, to be handed to a maintainer, Luis's decision (2026-12-06), replacing "Luis's own tool, not a product" (2026-11-21).
+  The call for a maintainer is the pinned issue luiswirth/voiceio#7, posted on anthropics/claude-code#42700.
   It depends on nothing of Luis's own setup: plain HTTP is the main way in, which any agent can use with nothing to set up,
   and MindIO (`https://github.com/luiswirth/mindio`) is one adapter among several.
   No protocol is shared with MindIO or Vibe Together: a common shape is pulled out only once two real clients need one, so as not to build agentwire again.
