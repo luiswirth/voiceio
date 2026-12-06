@@ -17,6 +17,13 @@ export const base: VoiceState = {
 	error: null,
 	refused: false,
 	ready: true,
+	tier: "local",
+	engine: {
+		present: true,
+		voices: ["af_heart", "am_michael", "bf_emma"],
+		status: null,
+	},
+	engineVoice: "af_heart",
 	blocked: false,
 };
 

@@ -2,9 +2,9 @@
 // agent's machine (server/main.ts). The person gives their agent one line,
 // which has it read public/agents.md and go into voice mode; the page opens
 // the call once it is the only agent in voice mode, and lists them where
-// there are several. Their turns go into the agent's inbox, and what the
-// agent sends them is read aloud. Speech runs on ElevenLabs, with the
-// person's own key, which stays in this browser.
+// there are several. Their turns go to the agent, and what the agent sends
+// them is read aloud. Speech runs on the engine on the agent's machine, or
+// on ElevenLabs with the person's own key, which stays in this browser.
 
 import {
 	type ReactNode,
@@ -59,15 +59,24 @@ export function App() {
 		return () => removeEventListener("hashchange", changed);
 	}, here);
 	const [key, setKey] = useState(storedKey);
-	// The key before any call, so that voice is ready as one opens, and the
-	// agent's first words are heard.
-	if (key === null) return <KeyStep keep={setKey} />;
+	const [asking, setAsking] = useState(false);
+	if (asking)
+		return (
+			<KeyStep
+				keep={(key) => {
+					setKey(key);
+					setAsking(false);
+				}}
+				cancel={() => setAsking(false)}
+			/>
+		);
 	if (id === "" || id === "agents") return <Agents open={id === ""} />;
 	return (
 		<Talk
 			key={id}
 			id={id}
 			elevenlabs={key}
+			changeKey={() => setAsking(true)}
 			forgetKey={() => {
 				localStorage.removeItem(KEY);
 				setKey(null);
@@ -154,7 +163,13 @@ function Prompt() {
 }
 
 /** The ElevenLabs key, which ElevenLabs checks before it is kept. */
-function KeyStep({ keep }: { keep: (key: string) => void }) {
+function KeyStep({
+	keep,
+	cancel,
+}: {
+	keep: (key: string) => void;
+	cancel: () => void;
+}) {
 	const [draft, setDraft] = useState("");
 	const [checking, setChecking] = useState(false);
 	const [refused, setRefused] = useState<string | null>(null);
@@ -163,7 +178,7 @@ function KeyStep({ keep }: { keep: (key: string) => void }) {
 		<Frame
 			name={SERVICE}
 			title="Your ElevenLabs key"
-			description="Voice runs on ElevenLabs, with your own key: what your microphone hears while someone speaks, and your agents' answers, go to ElevenLabs. The key stays in this browser, and goes only to ElevenLabs."
+			description="Instead of the engine on your agent's machine, voice can run on ElevenLabs, with your own key: what your microphone hears while someone speaks, and your agent's answers, then go to ElevenLabs. The key stays in this browser, and goes only to ElevenLabs."
 		>
 			<section className="flex flex-col gap-3">
 				<form
@@ -217,6 +232,11 @@ function KeyStep({ keep }: { keep: (key: string) => void }) {
 					</a>
 					, with Speech to Text and Text to Speech allowed.
 				</p>
+				<Actions>
+					<Button variant="outline" onClick={cancel}>
+						Back
+					</Button>
+				</Actions>
 			</section>
 		</Frame>
 	);
@@ -226,10 +246,12 @@ function KeyStep({ keep }: { keep: (key: string) => void }) {
 function Talk({
 	id,
 	elevenlabs,
+	changeKey,
 	forgetKey,
 }: {
 	id: string;
-	elevenlabs: string;
+	elevenlabs: string | null;
+	changeKey: () => void;
 	forgetKey: () => void;
 }) {
 	const { seat, entries, participants, problem } = useCall(id);
@@ -296,12 +318,20 @@ function Talk({
 			<p className="text-center text-sm text-muted-foreground">
 				{people.length === 0
 					? `${seat.agent?.name ?? id} is not in voice mode`
-					: ""}
+					: state?.tier === "local" && !state.engine.present
+						? (state.engine.status ??
+							"Waiting for the engine on the agent's machine…")
+						: ""}
 			</p>
-			<Call voice={voice} room={room} changeKey={forgetKey} />
+			<Call
+				voice={voice}
+				room={room}
+				changeKey={changeKey}
+				forgetKey={elevenlabs === null ? undefined : forgetKey}
+			/>
 			{state?.refused && state.error && (
 				<div className="flex justify-center">
-					<Button variant="outline" onClick={forgetKey}>
+					<Button variant="outline" onClick={changeKey}>
 						Use another ElevenLabs key
 					</Button>
 				</div>

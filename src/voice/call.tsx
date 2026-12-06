@@ -59,11 +59,14 @@ export function Call({
 	voice,
 	room,
 	changeKey,
+	forgetKey,
 }: {
 	voice: Voice;
 	room?: Room | undefined;
-	/** Asks for another ElevenLabs key, from the settings. */
+	/** Asks for an ElevenLabs key, from the settings. */
 	changeKey?: (() => void) | undefined;
+	/** Forgets the ElevenLabs key, for the local tier. */
+	forgetKey?: (() => void) | undefined;
 }) {
 	const state = useSyncExternalStore(voice.watch, () => voice.state);
 	const root = useRef<HTMLDivElement>(null);
@@ -133,6 +136,7 @@ export function Call({
 				voice={voice}
 				state={state}
 				changeKey={changeKey}
+				forgetKey={forgetKey}
 			/>
 		</div>
 	);
@@ -458,14 +462,15 @@ function HangUp({ leave }: { leave: () => void }) {
 	);
 }
 
-/** What is set once and then left: the languages, the key, the sounds, and
- * debugging. */
+/** What is set once and then left: the speech, its voice, the languages,
+ * the sounds, and debugging. */
 function Settings(props: {
 	open: boolean;
 	close: () => void;
 	voice: Voice;
 	state: VoiceState;
 	changeKey?: (() => void) | undefined;
+	forgetKey?: (() => void) | undefined;
 }) {
 	const { voice, state } = props;
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -497,24 +502,60 @@ function Settings(props: {
 						<X />
 					</button>
 				</div>
+				{state.tier === "elevenlabs" && (
+					<Row
+						title="Languages"
+						detail="The ones you speak, the most likely first. Empty is automatic."
+					>
+						<Languages voice={voice} state={state} />
+					</Row>
+				)}
 				<Row
-					title="Languages"
-					detail="The ones you speak, the most likely first. Empty is automatic."
+					title="Speech"
+					detail={
+						state.tier === "local"
+							? "On the engine on your agent's machine: nothing leaves it."
+							: "On ElevenLabs, with your key, kept in this browser."
+					}
 				>
-					<Languages voice={voice} state={state} />
+					<div className="flex gap-1.5">
+						{props.changeKey && (
+							<button
+								type="button"
+								className="h-8 rounded-full bg-white/10 px-3 text-sm transition hover:bg-white/15"
+								onClick={() => {
+									props.close();
+									props.changeKey?.();
+								}}
+							>
+								{state.tier === "local" ? "Use ElevenLabs" : "Change key"}
+							</button>
+						)}
+						{props.forgetKey && (
+							<button
+								type="button"
+								className="h-8 rounded-full bg-white/10 px-3 text-sm transition hover:bg-white/15"
+								onClick={() => props.forgetKey?.()}
+							>
+								Use the engine
+							</button>
+						)}
+					</div>
 				</Row>
-				{props.changeKey && (
-					<Row title="ElevenLabs key" detail="Kept in this browser.">
-						<button
-							type="button"
-							className="h-8 rounded-full bg-white/10 px-3 text-sm transition hover:bg-white/15"
-							onClick={() => {
-								props.close();
-								props.changeKey?.();
-							}}
+				{state.tier === "local" && state.engine.voices.length > 0 && (
+					<Row title="Voice" detail="The one your agent speaks with.">
+						<select
+							aria-label="Voice"
+							className="h-8 rounded-full bg-white/10 px-3 text-sm outline-none transition hover:bg-white/15"
+							value={state.engineVoice ?? ""}
+							onChange={(event) => voice.setEngineVoice(event.target.value)}
 						>
-							Change
-						</button>
+							{state.engine.voices.map((name) => (
+								<option key={name} value={name}>
+									{name}
+								</option>
+							))}
+						</select>
 					</Row>
 				)}
 				<Row

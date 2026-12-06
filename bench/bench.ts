@@ -5,10 +5,10 @@
 //
 //   just bench [scenario]
 //
-// It runs VoiceIO's server from this checkout, over a scratch folder of
-// agents' IO, and uses the ElevenLabs key in
-// ~/secrets/elevenlabs-api-key.txt. The agent is `voiceio-bench`, in voice
-// mode in its scratch IO.
+// It runs VoiceIO's server from this checkout, with a scratch state, and its
+// engine; the person's speech is the engine's too, in another voice. The
+// agent is `voiceio-bench`, over HTTP. `TIER=elevenlabs` has the page speak
+// on ElevenLabs, with the key in ~/secrets/elevenlabs-api-key.txt.
 // `SHOTS=<seconds>` takes a screenshot of the page that often, into
 // bench/.cache/shots, at `VIEWPORT=<width>x<height>`. `THROTTLE=<rate>` slows
 // the page's CPU down that many times, as a phone's. `PAGE=<url>` plays into
@@ -36,13 +36,21 @@ const scenario = name.endsWith(".wav")
 	? null
 	: scenarios.find((s) => s.name === name);
 if (scenario === undefined) throw new Error(`no scenario ${name}`);
-const key = (
-	await readFile(join(homedir(), "secrets/elevenlabs-api-key.txt"), "utf8")
-).trim();
+// The tier the page speaks on: the engine on this machine, or ElevenLabs
+// with `TIER=elevenlabs`, with the key in ~/secrets/elevenlabs-api-key.txt.
+const key =
+	process.env.TIER === "elevenlabs"
+		? (
+				await readFile(
+					join(homedir(), "secrets/elevenlabs-api-key.txt"),
+					"utf8",
+				)
+			).trim()
+		: null;
 
 const { wav, timeline, duration, said } = scenario
 	? {
-			...(await speech(scenario, key)),
+			...(await speech(scenario)),
 			said: scenario.turns.map((t) => t.parts.join(" ")),
 		}
 	: await recording(name);
@@ -79,7 +87,7 @@ try {
 	});
 	await context.addInitScript(
 		([key, recorded]) => {
-			localStorage.setItem("elevenlabs-key", key as string);
+			if (key) localStorage.setItem("elevenlabs-key", key);
 			// The fake microphone plays its file from when it is opened.
 			const open = navigator.mediaDevices.getUserMedia.bind(
 				navigator.mediaDevices,
@@ -135,15 +143,17 @@ try {
 	// The speaker is on from the start, and reads the agent's answers.
 	const speak = tab.getByRole("button", { name: "Speak", exact: true });
 	if (await speak.isVisible()) await speak.click();
-	// The listener starts on by itself; muted, it is unmuted.
-	const listen = tab.getByRole("button", { name: /^Unmute\b/ });
-	if (await listen.isVisible()) await listen.click();
-	// The microphone opens once the models are loaded, local ones taking a while.
+	// The listener starts on by itself once the tier is ready, and opens the
+	// microphone, the local tier once its engine offered; muted after that,
+	// it is unmuted.
 	await tab
 		.waitForFunction(() => (window as { opened?: number }).opened, null, {
 			timeout: 120_000,
 		})
 		.catch(() => {});
+	await tab.waitForTimeout(500);
+	const listen = tab.getByRole("button", { name: /^Unmute\b/ });
+	if (await listen.isVisible()) await listen.click();
 	const every = Number(process.env.SHOTS ?? 0);
 	if (every > 0) {
 		const shots = join(import.meta.dirname, ".cache", "shots");

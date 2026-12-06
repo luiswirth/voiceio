@@ -2,13 +2,15 @@
 // browser's microphone and speaker. The page reads the agent's messages from
 // the log into it as they grow, and tells the agent what the ear heard and
 // what the mouth did, as events. Transcription and speech synthesis run on
-// ElevenLabs, with the person's own key.
+// the local tier, the engine on the agent's machine, by default, or on
+// ElevenLabs, once the person gives their own key.
 import {
 	Conversation,
 	type Fact,
 	type Hearer,
 	KeyRefused,
 	type Perception,
+	reflexive,
 	Scribe,
 	Speech,
 	type State,
@@ -23,6 +25,13 @@ import {
 	Output,
 	watchAudio,
 } from "./audio.ts";
+import {
+	type EngineState,
+	Engines,
+	LocalSynthesizer,
+	LocalTranscriber,
+	voiceOrder,
+} from "./engine.ts";
 import { holdMedia } from "./media.ts";
 import {
 	agent,
@@ -49,8 +58,15 @@ export type VoiceState = Omit<State, "reading"> & {
 	/** Whether the error is ElevenLabs refusing the key, which another key
 	 * fixes. */
 	refused: boolean;
-	/** Whether voice can speak now: there is a key. */
+	/** Whether voice can speak now: the engine is there, or there is a key. */
 	ready: boolean;
+	/** The tier: the local one, unless the person gave an ElevenLabs key. */
+	tier: "local" | "elevenlabs";
+	/** The engine, as the local tier has it. */
+	engine: EngineState;
+	/** The engine's voice the agent speaks with: the one last chosen in this
+	 * browser, if the engine has it, else the engine's first. */
+	engineVoice: string | null;
 	/** Whether the browser holds the page's audio until a gesture on it, as
 	 * after a reload: until then the speaker is not heard, and the
 	 * microphone hears nothing. Any tap or key on the page starts it. */
@@ -58,6 +74,7 @@ export type VoiceState = Omit<State, "reading"> & {
 };
 
 const LANGUAGES = "voice-languages";
+const ENGINE_VOICE = "voice-engine-voice";
 const SOUNDS = "voice-sounds";
 
 /** How long before the speaker started a message may have arrived and
@@ -119,6 +136,7 @@ export class Voice {
 	private readonly readKey = `voice-read ${location.href}`;
 	private readonly unsubscribe: () => void;
 	private readonly activity: Activity;
+	private readonly engines: Engines;
 	/** What is the page's own, beside the core's state. */
 	private own: Omit<VoiceState, keyof State>;
 	state: VoiceState;
@@ -143,8 +161,22 @@ export class Voice {
 			error: null,
 			refused: false,
 			ready: false,
+			tier: key === null ? "local" : "elevenlabs",
+			engine: { present: false, voices: [], status: null },
+			engineVoice: null,
 			blocked: audioBlocked(),
 		};
+		this.engines = new Engines((engine) => {
+			const chosen = localStorage.getItem(ENGINE_VOICE);
+			this.set({
+				engine,
+				engineVoice:
+					chosen !== null && engine.voices.includes(chosen)
+						? chosen
+						: (engine.voices[0] ?? null),
+			});
+			this.arm();
+		});
 		// Both are on from the start, unless the tab had them otherwise
 		// before a reload: listening waits for someone to talk with, and its
 		// audio, as the speaker's, starts at the first gesture on the page.
@@ -365,7 +397,11 @@ export class Voice {
 	async setKey(key: string | null, after?: number): Promise<void> {
 		if (key === this.key) return;
 		this.key = key;
-		this.set({ error: null, refused: false });
+		this.set({
+			error: null,
+			refused: false,
+			tier: key === null ? "local" : "elevenlabs",
+		});
 		this.rearm(after ?? this.session.log.at(-1)?.n ?? 0);
 		await this.reopen();
 	}
@@ -377,10 +413,10 @@ export class Voice {
 		this.arm(after);
 	}
 
-	/** Has the core, while the speaker is on, speak once there is a key, and
+	/** Has the core, while the speaker is on, speak once the tier can, and
 	 * read what the agents sent after entry `after` from then on. */
 	private arm(after = 0): void {
-		const ready = this.key !== null;
+		const ready = this.key !== null || this.own.engine.present;
 		if (ready !== this.own.ready) this.set({ ready });
 		if (ready === this.armed) return;
 		this.armed = ready;
@@ -508,6 +544,12 @@ export class Voice {
 	/** ElevenLabs hears on its own turns and speakers, gated by speech
 	 * detection, with the fingerprint for the speaker's echo. */
 	private listen(heard: Perception): Promise<Hearer> {
+		if (this.key === null)
+			return reflexive(
+				async (transcript) => new LocalTranscriber(this.engines, transcript),
+				reflexes,
+				kept(),
+			)(heard);
 		return Scribe.open(this.elevenlabs(), heard, this.own.languages, {
 			speech: reflexes.speech(),
 			fingerprints: reflexes.fingerprints(),
@@ -516,7 +558,18 @@ export class Voice {
 	}
 
 	private synthesizer(): Synthesizer {
+		if (this.key === null)
+			return new LocalSynthesizer(this.engines, () =>
+				voiceOrder(this.own.engineVoice, this.own.engine.voices),
+			);
 		return new Speech(this.elevenlabs());
+	}
+
+	/** Has the agent speak with the engine's voice `voice`, kept in this
+	 * browser. */
+	setEngineVoice(voice: string): void {
+		localStorage.setItem(ENGINE_VOICE, voice);
+		this.set({ engineVoice: voice });
 	}
 
 	/** Stops, as when the person hangs up or the page closes. */
@@ -528,6 +581,7 @@ export class Voice {
 		this.unsubscribe();
 		this.unwatchAudio();
 		this.activity.close();
+		this.engines.close();
 		this.core.close();
 		this.output?.close();
 		holdAudioSession(false);

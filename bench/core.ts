@@ -30,7 +30,7 @@ if (scenario === undefined) throw new Error(`no scenario ${name}`);
 const key = (
 	await readFile(join(homedir(), "secrets/elevenlabs-api-key.txt"), "utf8")
 ).trim();
-const { wav, timeline, duration } = await speech(scenario, key);
+const { wav, timeline, duration } = await speech(scenario);
 
 /** A model's bytes, fetched once into the bench's cache. */
 const cache = join(import.meta.dirname, ".cache", "models");

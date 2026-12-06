@@ -16,9 +16,13 @@
 // numbers, `voices`, such as `{"1": "Luis"}`, both optional: once any voice
 // is named, only a named one cuts the mouth off.
 //
+// The local tier's engine (server/engine.ts) is the server's child, started
+// by `--engine`, `uv run` of engine/engine.py by default, or none with
+// `--engine ''`.
+//
 //   node server/main.ts [--port 8790] [--page dist] [--state <dir>]
-//                       [--mindio-agents <dir>] [--mindio <command>]
-//                       [--allow-host <name>]...
+//                       [--engine <command>] [--mindio-agents <dir>]
+//                       [--mindio <command>] [--allow-host <name>]...
 //
 // It listens on 127.0.0.1 alone, and answers only requests whose Host is
 // localhost or a name given with --allow-host, such as the machine's on a
@@ -45,6 +49,7 @@ import {
 	valid,
 	type Way,
 } from "./calls.ts";
+import { Engine } from "./engine.ts";
 import { HttpWay } from "./http-way.ts";
 import { MindioWay } from "./mindio-way.ts";
 import { headers } from "./policy.ts";
@@ -65,6 +70,10 @@ const { values: args } = parseArgs({
 			default: join(homedir(), ".agents/mindio"),
 		},
 		mindio: { type: "string", default: "mindio" },
+		engine: {
+			type: "string",
+			default: `uv run --quiet --script ${resolve(import.meta.dirname, "../engine/engine.py")}`,
+		},
 		"allow-host": { type: "string", multiple: true, default: [] },
 	},
 });
@@ -521,14 +530,23 @@ async function join_(
 	return json(res, 405, { error: "not allowed" });
 }
 
+/** Why a request is refused: its Host is none of the server's, or it comes
+ * from a page of another origin. */
+function refused(req: IncomingMessage): [number, string] | null {
+	const host = req.headers.host ?? "";
+	if (!hosts.has(host.replace(/:\d+$/, ""))) return [421, "unknown host"];
+	const origin = req.headers.origin;
+	if (origin !== undefined && URL.parse(origin)?.host !== host)
+		return [403, "another origin"];
+	return null;
+}
+
+const engine = new Engine(args.engine.split(/\s+/).filter(Boolean));
+
 const server = createServer(async (req, res) => {
 	try {
-		const host = req.headers.host ?? "";
-		const hostname = host.replace(/:\d+$/, "");
-		if (!hosts.has(hostname)) return json(res, 421, { error: "unknown host" });
-		const origin = req.headers.origin;
-		if (origin !== undefined && URL.parse(origin)?.host !== host)
-			return json(res, 403, { error: "another origin" });
+		const refusal = refused(req);
+		if (refusal) return json(res, refusal[0], { error: refusal[1] });
 		const url = new URL(req.url ?? "/", "http://localhost");
 		if (url.pathname.startsWith("/api/")) return await api(req, res, url);
 		if (req.method !== "GET" && req.method !== "HEAD")
@@ -540,6 +558,17 @@ const server = createServer(async (req, res) => {
 		else res.end();
 	}
 });
+
+server.on("upgrade", (req, socket, head) => {
+	const path = new URL(req.url ?? "/", "http://localhost").pathname;
+	if (refused(req) || path !== "/api/engine") return socket.destroy();
+	engine.upgrade(req, socket, head);
+});
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+	process.on(signal, () => {
+		engine.stop();
+		process.exit(0);
+	});
 
 await calls.init();
 await http.init();
