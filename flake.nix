@@ -38,9 +38,9 @@
         programs.just.enable = true;
       });
 
-    # voiceio: the page, built, and its server, which serves it on the
-    # agents' machine, as server/main.ts says. It needs `mindio` on its PATH,
-    # MindIO's command line, which delivers the person's turns.
+    # voiceio: the page, built, its server, which serves it on the agent's
+    # machine, as server/main.ts says, and the engine of the local tier.
+    # MindIO's adapter needs `mindio` on the PATH, where MindIO is used.
     packages = forEachSystem (pkgs: {
       default = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
         pname = "voiceio";
@@ -60,6 +60,7 @@
             ./src
             ./public
             ./server
+            ./engine
             ./voice/package.json
             ./voice/src
           ];
@@ -67,7 +68,7 @@
         nativeBuildInputs = [pkgs.nodejs pkgs.pnpm pkgs.pnpmConfigHook pkgs.makeWrapper];
         pnpmDeps = pkgs.fetchPnpmDeps {
           inherit (finalAttrs) pname version src;
-          hash = "sha256-cTQvk/aQshiUvkl1RgFbjkDgcPA9pa6Ql+09TpligUY=";
+          hash = "sha256-dWX1N2/U/CNTjChBNhuNFHeeqgHaGD5D0SsFRa8vlWA=";
           fetcherVersion = 4;
           # pnpm leaves an empty `links` in its store on Darwin only, which
           # fetchPnpmDeps keeps, so the hash would differ between platforms.
@@ -82,9 +83,16 @@
           runHook preInstall
           mkdir -p $out/lib/voiceio $out/bin
           cp -r dist $out/lib/voiceio/dist
-          cp -r server $out/lib/voiceio/server
+          cp -r server engine $out/lib/voiceio/
+          # The server's one dependency, ws, which needs none of its own.
+          mkdir -p $out/lib/voiceio/node_modules
+          cp -rL node_modules/ws $out/lib/voiceio/node_modules/ws
+          # The engine runs with uv, on the system's Python, as its inline
+          # metadata asks.
           makeWrapper ${pkgs.lib.getExe pkgs.nodejs} $out/bin/voiceio \
-            --add-flags $out/lib/voiceio/server/main.ts
+            --add-flags $out/lib/voiceio/server/main.ts \
+            --prefix PATH : ${pkgs.lib.makeBinPath [pkgs.uv pkgs.python312]} \
+            --set-default UV_PYTHON_DOWNLOADS never
           runHook postInstall
         '';
         meta.mainProgram = "voiceio";

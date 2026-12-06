@@ -62,6 +62,6 @@ Over HTTP, each is an object with these fields. With MindIO, each is an item fro
   - While someone speaks, what you write waits until they are done.
 - What you write is heard, not read: keep it short, and leave out what only reads well, such as tables, code and links.
   An item that starts with `@silent` is not spoken, nor is a file.
-- Speech runs on ElevenLabs, with the person's own key, which they type into the page and which stays in their browser.
+- Speech runs on an engine on this machine, `engine.md` beside this page, by default, or on ElevenLabs, with the person's own key, which they type into the page and which stays in their browser.
 
 If talking worked well, consider offering once to make voice permanent: a small skill in the Agent Skills format, a `SKILL.md` that keeps what you need of this page and only what is the person's own, such as the page's address and how they like to talk.
