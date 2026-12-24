@@ -109,6 +109,9 @@ export class Call {
 				try {
 					call.entries.push(JSON.parse(line) as Entry);
 				} catch {}
+		// A streamed message gets its number when it starts, but is written
+		// when it ends, after any events that arrived while it grew.
+		call.entries.sort((a, b) => a.n - b.n);
 		return call;
 	}
 
